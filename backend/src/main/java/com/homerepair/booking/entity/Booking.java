@@ -1,0 +1,776 @@
+package com.homerepair.booking.entity;
+
+import com.homerepair.booking.enums.ActorRole;
+import com.homerepair.booking.enums.AdjustmentStatus;
+import com.homerepair.booking.enums.BookingAction;
+import com.homerepair.booking.enums.BookingOperation;
+import com.homerepair.booking.enums.BookingStatus;
+import com.homerepair.booking.enums.ClosureReason;
+import com.homerepair.booking.enums.PaymentStatus;
+import com.homerepair.booking.enums.ReportStatus;
+import com.homerepair.booking.enums.RescheduleStatus;
+import com.homerepair.common.exception.ApiException;
+import com.homerepair.common.exception.ErrorCode;
+import com.homerepair.quotation.entity.Quotation;
+import com.homerepair.servicerequest.entity.AddressSnapshot;
+import com.homerepair.servicerequest.entity.ServiceRequest;
+import com.homerepair.servicerequest.enums.ServiceRequestStatus;
+import com.homerepair.user.entity.User;
+import com.homerepair.worker.entity.WorkerProfile;
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
+import jakarta.persistence.Table;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import org.hibernate.annotations.BatchSize;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+/**
+ * The confirmed appointment and execution of an accepted quotation. Every status change goes
+ * through a domain method that validates the transition, records who did it, when and why, and
+ * keeps adjustments, reschedules and completion reports as history. Callers lock the request row
+ * and then this row before calling a mutating method, and synchronize the request status afterwards
+ * ({@link #requestStatus()}).
+ *
+ * <p>Prices: {@code laborCost}/{@code materialCost}/{@code agreedTotal} start as the accepted
+ * quotation's estimate and change only when the customer approves an adjustment. The commission
+ * rate of the quotation is preserved for the final settlement.
+ */
+@Entity
+@Table(name = "bookings")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Booking {
+
+  /** Appointments are entered and shown in Vietnam time. */
+  public static final ZoneId VIETNAM = ZoneId.of("Asia/Ho_Chi_Minh");
+
+  /** How late the worker may be before the customer can report a no-show. */
+  public static final Duration WORKER_NO_SHOW_GRACE = Duration.ofMinutes(30);
+
+  @Id
+  @GeneratedValue(strategy = GenerationType.IDENTITY)
+  private Long id;
+
+  @ManyToOne(fetch = FetchType.LAZY, optional = false)
+  @JoinColumn(name = "service_request_id", nullable = false, updatable = false)
+  private ServiceRequest request;
+
+  @ManyToOne(fetch = FetchType.LAZY, optional = false)
+  @JoinColumn(name = "quotation_id", nullable = false, updatable = false)
+  private Quotation quotation;
+
+  @ManyToOne(fetch = FetchType.LAZY, optional = false)
+  @JoinColumn(name = "worker_profile_id", nullable = false, updatable = false)
+  private WorkerProfile worker;
+
+  @ManyToOne(fetch = FetchType.LAZY, optional = false)
+  @JoinColumn(name = "customer_id", nullable = false, updatable = false)
+  private User customer;
+
+  @Enumerated(EnumType.STRING)
+  @JdbcTypeCode(SqlTypes.VARCHAR)
+  @Column(name = "status", nullable = false, length = 30)
+  private BookingStatus status;
+
+  @Column(name = "appointment_date", nullable = false)
+  private LocalDate appointmentDate;
+
+  @Column(name = "appointment_time", nullable = false)
+  private LocalTime appointmentTime;
+
+  @Column(name = "duration_minutes", nullable = false)
+  private int durationMinutes;
+
+  @Column(name = "starts_at", nullable = false)
+  private Instant startsAt;
+
+  @Column(name = "ends_at", nullable = false)
+  private Instant endsAt;
+
+  @Column(name = "labor_cost", nullable = false)
+  private long laborCost;
+
+  @Column(name = "material_cost", nullable = false)
+  private long materialCost;
+
+  /** Agreed in the quotation; payable only if the inspection happened and the repair did not. */
+  @Column(name = "inspection_fee", updatable = false)
+  private Long inspectionFee;
+
+  @Column(name = "agreed_total", nullable = false)
+  private long agreedTotal;
+
+  /** 1 = the accepted quotation; increases with every approved adjustment. */
+  @Column(name = "price_version", nullable = false)
+  private int priceVersion;
+
+  @Column(name = "commission_rate_bps", nullable = false, updatable = false)
+  private int commissionRateBps;
+
+  /** Address and contact copied from the request when the booking was created. */
+  @Embedded private AddressSnapshot address;
+
+  @Enumerated(EnumType.STRING)
+  @JdbcTypeCode(SqlTypes.VARCHAR)
+  @Column(name = "closure_reason", length = 30)
+  private ClosureReason closureReason;
+
+  @Column(name = "closure_note", length = 500)
+  private String closureNote;
+
+  @ManyToOne(fetch = FetchType.LAZY)
+  @JoinColumn(name = "closed_by_id")
+  private User closedBy;
+
+  @Enumerated(EnumType.STRING)
+  @JdbcTypeCode(SqlTypes.VARCHAR)
+  @Column(name = "closed_by_role", length = 20)
+  private ActorRole closedByRole;
+
+  @Column(name = "final_labor_cost")
+  private Long finalLaborCost;
+
+  @Column(name = "final_material_cost")
+  private Long finalMaterialCost;
+
+  @Column(name = "inspection_fee_charged")
+  private Long inspectionFeeCharged;
+
+  @Column(name = "final_total")
+  private Long finalTotal;
+
+  @Column(name = "commission_amount")
+  private Long commissionAmount;
+
+  @Column(name = "worker_proceeds")
+  private Long workerProceeds;
+
+  @Column(name = "payable_amount")
+  private Long payableAmount;
+
+  @Enumerated(EnumType.STRING)
+  @JdbcTypeCode(SqlTypes.VARCHAR)
+  @Column(name = "payment_status", nullable = false, length = 20)
+  private PaymentStatus paymentStatus;
+
+  @Column(name = "confirmed_at", nullable = false, updatable = false)
+  private Instant confirmedAt;
+
+  @Column(name = "departed_at")
+  private Instant departedAt;
+
+  @Column(name = "arrived_at")
+  private Instant arrivedAt;
+
+  @Column(name = "started_at")
+  private Instant startedAt;
+
+  @Column(name = "completion_submitted_at")
+  private Instant completionSubmittedAt;
+
+  @Column(name = "customer_confirmed_at")
+  private Instant customerConfirmedAt;
+
+  @Column(name = "closed_at")
+  private Instant closedAt;
+
+  @Column(name = "updated_at", nullable = false)
+  private Instant updatedAt;
+
+  @Getter(AccessLevel.NONE)
+  @OneToMany(mappedBy = "booking", cascade = CascadeType.PERSIST)
+  @OrderBy("id")
+  @BatchSize(size = 50)
+  private List<BookingEvent> events = new ArrayList<>();
+
+  @Getter(AccessLevel.NONE)
+  @OneToMany(mappedBy = "booking", cascade = CascadeType.PERSIST)
+  @OrderBy("id")
+  @BatchSize(size = 50)
+  private List<BookingAdjustment> adjustments = new ArrayList<>();
+
+  @Getter(AccessLevel.NONE)
+  @OneToMany(mappedBy = "booking", cascade = CascadeType.PERSIST)
+  @OrderBy("id")
+  @BatchSize(size = 50)
+  private List<BookingReschedule> reschedules = new ArrayList<>();
+
+  @Getter(AccessLevel.NONE)
+  @OneToMany(mappedBy = "booking", cascade = CascadeType.PERSIST)
+  @OrderBy("id")
+  @BatchSize(size = 50)
+  private List<CompletionReport> reports = new ArrayList<>();
+
+  /** Creates the confirmed booking of a just-accepted quotation. */
+  public static Booking confirm(Quotation quotation, Actor actor, Instant now) {
+    ServiceRequest request = quotation.getRequest();
+    Booking booking = new Booking();
+    booking.request = request;
+    booking.quotation = quotation;
+    booking.worker = quotation.getWorker();
+    booking.customer = request.getCustomer();
+    booking.status = BookingStatus.CONFIRMED;
+    booking.schedule(
+        quotation.getAppointmentDate(),
+        quotation.getAppointmentTime(),
+        quotation.getDurationMinutes());
+    booking.laborCost = quotation.getLaborCost();
+    booking.materialCost = quotation.getMaterialCost();
+    booking.inspectionFee = quotation.getInspectionFee();
+    booking.agreedTotal = quotation.getEstimatedTotal();
+    booking.priceVersion = 1;
+    booking.commissionRateBps = quotation.getCommissionRateBps();
+    booking.address = request.getAddress().copy();
+    booking.paymentStatus = PaymentStatus.NOT_DUE;
+    booking.confirmedAt = now;
+    booking.updatedAt = now;
+    booking.record(BookingAction.CREATED, null, null, actor, now);
+    return booking;
+  }
+
+  /** Start of an appointment given in Vietnam local time. */
+  public static Instant instantOf(LocalDate date, LocalTime time) {
+    return LocalDateTime.of(date, time).atZone(VIETNAM).toInstant();
+  }
+
+  // --- worker progress -------------------------------------------------------------------------
+
+  public void depart(Actor actor, Instant now) {
+    requireStatus(BookingStatus.CONFIRMED);
+    if (pendingReschedule().isPresent()) {
+      throw new ApiException(ErrorCode.BOOKING_RESCHEDULE_PENDING);
+    }
+    departedAt = now;
+    transition(BookingStatus.ON_THE_WAY, BookingAction.DEPARTED, null, actor, now);
+  }
+
+  public void arrive(Actor actor, Instant now) {
+    requireStatus(BookingStatus.ON_THE_WAY);
+    arrivedAt = now;
+    transition(BookingStatus.ARRIVED, BookingAction.ARRIVED, null, actor, now);
+  }
+
+  /** Starts (or, after an issue report, continues) the work under the approved price. */
+  public void startWork(Actor actor, Instant now) {
+    requireStatus(BookingStatus.ARRIVED);
+    requireNoPendingAdjustment();
+    startedAt = now;
+    transition(BookingStatus.IN_PROGRESS, BookingAction.WORK_STARTED, null, actor, now);
+  }
+
+  // --- price adjustments -----------------------------------------------------------------------
+
+  public BookingAdjustment proposeAdjustment(
+      long labor, long material, String reason, Actor actor, Instant now) {
+    requireStatus(BookingStatus.ARRIVED, BookingStatus.IN_PROGRESS);
+    requireNoPendingAdjustment();
+    if (labor == laborCost && material == materialCost) {
+      throw new ApiException(
+          ErrorCode.VALIDATION_ERROR,
+          Map.of("laborCost", "Giá đề xuất trùng với giá đang áp dụng."));
+    }
+    var adjustment =
+        new BookingAdjustment(
+            this, adjustments.size() + 1, labor, material, reason, actor.user(), now);
+    adjustments.add(adjustment);
+    touch(now);
+    record(
+        BookingAction.ADJUSTMENT_PROPOSED,
+        status,
+        "#%d: %s".formatted(adjustment.getProposalNumber(), reason),
+        actor,
+        now);
+    return adjustment;
+  }
+
+  /** The customer approves: the proposed price replaces the agreed price. */
+  public void approveAdjustment(Long adjustmentId, Actor actor, Instant now) {
+    BookingAdjustment adjustment = pendingAdjustment(adjustmentId);
+    adjustment.decide(AdjustmentStatus.APPROVED, actor.user(), null, now);
+    laborCost = adjustment.getLaborCost();
+    materialCost = adjustment.getMaterialCost();
+    agreedTotal = adjustment.getTotal();
+    priceVersion++;
+    touch(now);
+    record(
+        BookingAction.ADJUSTMENT_APPROVED,
+        status,
+        "#" + adjustment.getProposalNumber(),
+        actor,
+        now);
+  }
+
+  /**
+   * The customer rejects; the worker may continue under the existing price, re-propose, or stop.
+   */
+  public void rejectAdjustment(Long adjustmentId, String note, Actor actor, Instant now) {
+    BookingAdjustment adjustment = pendingAdjustment(adjustmentId);
+    adjustment.decide(AdjustmentStatus.REJECTED, actor.user(), note, now);
+    touch(now);
+    record(
+        BookingAction.ADJUSTMENT_REJECTED,
+        status,
+        "#%d: %s".formatted(adjustment.getProposalNumber(), note),
+        actor,
+        now);
+  }
+
+  public void withdrawAdjustment(Long adjustmentId, Actor actor, Instant now) {
+    BookingAdjustment adjustment = pendingAdjustment(adjustmentId);
+    adjustment.decide(AdjustmentStatus.WITHDRAWN, actor.user(), null, now);
+    touch(now);
+    record(
+        BookingAction.ADJUSTMENT_WITHDRAWN,
+        status,
+        "#" + adjustment.getProposalNumber(),
+        actor,
+        now);
+  }
+
+  // --- rescheduling ----------------------------------------------------------------------------
+
+  /** Either party proposes a new date/time (same duration) before the worker sets out. */
+  public BookingReschedule proposeReschedule(
+      LocalDate date, LocalTime time, String reason, Actor actor, Instant now) {
+    requireStatus(BookingStatus.CONFIRMED);
+    if (pendingReschedule().isPresent()) {
+      throw new ApiException(ErrorCode.BOOKING_RESCHEDULE_PENDING);
+    }
+    if (date.equals(appointmentDate) && time.equals(appointmentTime)) {
+      throw new ApiException(
+          ErrorCode.VALIDATION_ERROR, Map.of("date", "Thời gian mới trùng với lịch hẹn hiện tại."));
+    }
+    var reschedule = new BookingReschedule(this, actor, date, time, durationMinutes, reason, now);
+    reschedules.add(reschedule);
+    touch(now);
+    record(BookingAction.RESCHEDULE_PROPOSED, status, reason, actor, now);
+    return reschedule;
+  }
+
+  /** The other party accepts; the caller has checked the worker's schedule for conflicts. */
+  public void acceptReschedule(Long rescheduleId, Actor actor, Instant now) {
+    requireStatus(BookingStatus.CONFIRMED);
+    BookingReschedule reschedule = pendingRescheduleFromOtherParty(rescheduleId, actor);
+    reschedule.respond(RescheduleStatus.ACCEPTED, actor.user(), null, now);
+    schedule(reschedule.getProposedDate(), reschedule.getProposedTime(), durationMinutes);
+    touch(now);
+    record(BookingAction.RESCHEDULE_ACCEPTED, status, null, actor, now);
+  }
+
+  public void rejectReschedule(Long rescheduleId, String note, Actor actor, Instant now) {
+    BookingReschedule reschedule = pendingRescheduleFromOtherParty(rescheduleId, actor);
+    reschedule.respond(RescheduleStatus.REJECTED, actor.user(), note, now);
+    touch(now);
+    record(BookingAction.RESCHEDULE_REJECTED, status, note, actor, now);
+  }
+
+  public void withdrawReschedule(Long rescheduleId, Actor actor, Instant now) {
+    BookingReschedule reschedule =
+        pendingReschedule()
+            .filter(candidate -> candidate.getId().equals(rescheduleId))
+            .filter(candidate -> candidate.getProposedByRole() == actor.role())
+            .orElseThrow(() -> new ApiException(ErrorCode.BOOKING_STATUS_CONFLICT));
+    reschedule.respond(RescheduleStatus.WITHDRAWN, actor.user(), null, now);
+    touch(now);
+    record(BookingAction.RESCHEDULE_WITHDRAWN, status, null, actor, now);
+  }
+
+  /** The pending reschedule if it was proposed by the other party, for the conflict check. */
+  public BookingReschedule pendingRescheduleFromOtherParty(Long rescheduleId, Actor actor) {
+    return pendingReschedule()
+        .filter(candidate -> candidate.getId().equals(rescheduleId))
+        .filter(candidate -> candidate.getProposedByRole() != actor.role())
+        .orElseThrow(() -> new ApiException(ErrorCode.BOOKING_STATUS_CONFLICT));
+  }
+
+  // --- completion ------------------------------------------------------------------------------
+
+  public CompletionReport submitCompletion(
+      CompletionReport.Content content, Actor actor, Instant now) {
+    requireStatus(BookingStatus.IN_PROGRESS);
+    requireNoPendingAdjustment();
+    var report = new CompletionReport(this, content, actor.user(), now);
+    reports.add(report);
+    completionSubmittedAt = now;
+    transition(
+        BookingStatus.AWAITING_CONFIRMATION, BookingAction.COMPLETION_SUBMITTED, null, actor, now);
+    return report;
+  }
+
+  /**
+   * The customer confirms the repair results. The final amount is the approved price; commission is
+   * estimated on labor only with the preserved rate. Nothing is collected here.
+   */
+  public void confirmCompletion(Actor actor, Instant now) {
+    requireStatus(BookingStatus.AWAITING_CONFIRMATION);
+    currentReport().review(ReportStatus.CONFIRMED, actor.user(), null, now);
+    customerConfirmedAt = now;
+    settle(laborCost, materialCost, null);
+    transition(
+        BookingStatus.AWAITING_PAYMENT, BookingAction.COMPLETION_CONFIRMED, null, actor, now);
+  }
+
+  /** The customer reports unresolved issues; the worker continues and submits a new report. */
+  public void reportIssue(String feedback, Actor actor, Instant now) {
+    requireStatus(BookingStatus.AWAITING_CONFIRMATION);
+    currentReport().review(ReportStatus.ISSUE_REPORTED, actor.user(), feedback, now);
+    transition(BookingStatus.IN_PROGRESS, BookingAction.ISSUE_REPORTED, feedback, actor, now);
+  }
+
+  // --- exceptional endings ---------------------------------------------------------------------
+
+  /** Cancellation by either party before the work starts (no fees are charged automatically). */
+  public void cancel(String reason, Actor actor, Instant now) {
+    if (!status.isBeforeExecution()) {
+      throw new ApiException(ErrorCode.BOOKING_STATUS_CONFLICT);
+    }
+    close(
+        BookingStatus.CANCELLED,
+        actor.role() == ActorRole.WORKER
+            ? ClosureReason.WORKER_CANCELLED
+            : ClosureReason.CUSTOMER_CANCELLED,
+        BookingAction.CANCELLED,
+        reason,
+        actor,
+        now);
+  }
+
+  /**
+   * No-show report. The worker reports an absent customer once on site and the appointment time has
+   * come; the customer reports a worker who has not arrived 30 minutes after the appointment.
+   */
+  public void reportNoShow(String reason, Actor actor, Instant now) {
+    if (actor.role() == ActorRole.WORKER) {
+      requireStatus(BookingStatus.ARRIVED);
+      if (now.isBefore(startsAt)) {
+        throw new ApiException(ErrorCode.BOOKING_ACTION_TOO_EARLY);
+      }
+      requireNoPendingAdjustment();
+      close(
+          BookingStatus.CANCELLED,
+          ClosureReason.CUSTOMER_NO_SHOW,
+          BookingAction.NO_SHOW_REPORTED,
+          reason,
+          actor,
+          now);
+    } else {
+      if (!status.isBeforeExecution()) {
+        throw new ApiException(ErrorCode.BOOKING_STATUS_CONFLICT);
+      }
+      if (now.isBefore(startsAt.plus(WORKER_NO_SHOW_GRACE))) {
+        throw new ApiException(ErrorCode.BOOKING_ACTION_TOO_EARLY);
+      }
+      close(
+          BookingStatus.CANCELLED,
+          ClosureReason.WORKER_NO_SHOW,
+          BookingAction.NO_SHOW_REPORTED,
+          reason,
+          actor,
+          now);
+    }
+  }
+
+  /**
+   * Stops the service after the inspection. Worker: {@code UNABLE_TO_REPAIR}, or {@code
+   * ADJUSTMENT_REJECTED} when the customer rejected the latest adjustment. Customer: {@code
+   * CUSTOMER_DECLINED} while the worker is on site and has not started. The agreed inspection fee
+   * becomes payable only for the last two.
+   */
+  public void terminate(ClosureReason reason, String note, Actor actor, Instant now) {
+    switch (reason) {
+      case UNABLE_TO_REPAIR -> {
+        requireRole(actor, ActorRole.WORKER);
+        requireStatus(BookingStatus.ARRIVED, BookingStatus.IN_PROGRESS);
+      }
+      case ADJUSTMENT_REJECTED -> {
+        requireRole(actor, ActorRole.WORKER);
+        requireStatus(BookingStatus.ARRIVED, BookingStatus.IN_PROGRESS);
+        boolean lastRejected =
+            !adjustments.isEmpty()
+                && adjustments.getLast().getStatus() == AdjustmentStatus.REJECTED;
+        if (!lastRejected) {
+          throw new ApiException(ErrorCode.BOOKING_STATUS_CONFLICT);
+        }
+      }
+      case CUSTOMER_DECLINED -> {
+        requireRole(actor, ActorRole.CUSTOMER);
+        requireStatus(BookingStatus.ARRIVED);
+      }
+      default -> throw new ApiException(ErrorCode.VALIDATION_ERROR);
+    }
+    close(BookingStatus.TERMINATED, reason, BookingAction.TERMINATED, note, actor, now);
+    if (reason.chargesInspectionFee() && inspectionFee != null && inspectionFee > 0) {
+      settle(inspectionFee, 0, inspectionFee);
+    } else {
+      paymentStatus = PaymentStatus.NOT_REQUIRED;
+    }
+  }
+
+  /** Either party opens a dispute once the worker is on site. Not resolved automatically. */
+  public void openDispute(String reason, Actor actor, Instant now) {
+    requireStatus(
+        BookingStatus.ARRIVED, BookingStatus.IN_PROGRESS, BookingStatus.AWAITING_CONFIRMATION);
+    if (status == BookingStatus.AWAITING_CONFIRMATION) {
+      currentReport().review(ReportStatus.CLOSED, actor.user(), null, now);
+    }
+    close(
+        BookingStatus.DISPUTED,
+        ClosureReason.DISPUTE,
+        BookingAction.DISPUTE_OPENED,
+        reason,
+        actor,
+        now);
+    paymentStatus = PaymentStatus.NOT_DUE;
+  }
+
+  // --- derived state ---------------------------------------------------------------------------
+
+  /** The request status matching this booking. */
+  public ServiceRequestStatus requestStatus() {
+    if (status == BookingStatus.CANCELLED
+        && closureReason != null
+        && closureReason.releasesRequest()) {
+      return ServiceRequestStatus.WORKER_CANCELLED;
+    }
+    return status.requestStatus();
+  }
+
+  public Optional<BookingAdjustment> pendingAdjustment() {
+    return adjustments.stream().filter(BookingAdjustment::isPending).findFirst();
+  }
+
+  public Optional<BookingReschedule> pendingReschedule() {
+    return reschedules.stream().filter(BookingReschedule::isPending).findFirst();
+  }
+
+  public Optional<CompletionReport> latestReport() {
+    return reports.isEmpty() ? Optional.empty() : Optional.of(reports.getLast());
+  }
+
+  /** Estimated commission on the currently approved labor cost (materials excluded). */
+  public long estimatedCommission() {
+    return Quotation.Pricing.of(laborCost, materialCost, commissionRateBps).commissionAmount();
+  }
+
+  /** What the given party can do now. The domain methods re-validate every action. */
+  public Set<BookingOperation> operationsFor(ActorRole role, Instant now) {
+    Set<BookingOperation> ops = EnumSet.noneOf(BookingOperation.class);
+    boolean adjustmentPending = pendingAdjustment().isPresent();
+    var reschedule = pendingReschedule();
+    if (status == BookingStatus.CONFIRMED) {
+      if (reschedule.isEmpty()) {
+        ops.add(BookingOperation.PROPOSE_RESCHEDULE);
+      } else if (reschedule.get().getProposedByRole() == role) {
+        ops.add(BookingOperation.WITHDRAW_RESCHEDULE);
+      } else {
+        ops.add(BookingOperation.RESPOND_RESCHEDULE);
+      }
+    }
+    if (status.isBeforeExecution()) {
+      ops.add(BookingOperation.CANCEL);
+    }
+    boolean disputable =
+        status == BookingStatus.ARRIVED
+            || status == BookingStatus.IN_PROGRESS
+            || status == BookingStatus.AWAITING_CONFIRMATION;
+    if (disputable) {
+      ops.add(BookingOperation.OPEN_DISPUTE);
+    }
+    if (role == ActorRole.WORKER) {
+      switch (status) {
+        case CONFIRMED -> {
+          if (reschedule.isEmpty()) ops.add(BookingOperation.DEPART);
+        }
+        case ON_THE_WAY -> ops.add(BookingOperation.ARRIVE);
+        case ARRIVED -> {
+          if (!adjustmentPending) {
+            ops.add(BookingOperation.START_WORK);
+            ops.add(BookingOperation.PROPOSE_ADJUSTMENT);
+            if (!now.isBefore(startsAt)) ops.add(BookingOperation.REPORT_CUSTOMER_NO_SHOW);
+          }
+          ops.add(BookingOperation.TERMINATE);
+        }
+        case IN_PROGRESS -> {
+          if (!adjustmentPending) {
+            ops.add(BookingOperation.SUBMIT_COMPLETION);
+            ops.add(BookingOperation.PROPOSE_ADJUSTMENT);
+          }
+          ops.add(BookingOperation.TERMINATE);
+        }
+        default -> {}
+      }
+      if (adjustmentPending) ops.add(BookingOperation.WITHDRAW_ADJUSTMENT);
+    } else if (role == ActorRole.CUSTOMER) {
+      if (adjustmentPending) ops.add(BookingOperation.RESPOND_ADJUSTMENT);
+      if (status.isBeforeExecution() && !now.isBefore(startsAt.plus(WORKER_NO_SHOW_GRACE))) {
+        ops.add(BookingOperation.REPORT_WORKER_NO_SHOW);
+      }
+      if (status == BookingStatus.ARRIVED) ops.add(BookingOperation.DECLINE_REPAIR);
+      if (status == BookingStatus.AWAITING_CONFIRMATION) {
+        ops.add(BookingOperation.CONFIRM_COMPLETION);
+        ops.add(BookingOperation.REPORT_ISSUE);
+      }
+    }
+    return ops;
+  }
+
+  public List<BookingEvent> getEvents() {
+    return Collections.unmodifiableList(events);
+  }
+
+  public List<BookingAdjustment> getAdjustments() {
+    return Collections.unmodifiableList(adjustments);
+  }
+
+  public List<BookingReschedule> getReschedules() {
+    return Collections.unmodifiableList(reschedules);
+  }
+
+  public List<CompletionReport> getReports() {
+    return Collections.unmodifiableList(reports);
+  }
+
+  /**
+   * Recomputes the UTC start/end from the local appointment as Hibernate reads it. Bookings
+   * backfilled by SQL cannot derive the instant reliably (the stored TIME value depends on the JVM
+   * time zone), so they are realigned once at startup. Returns whether anything changed.
+   */
+  public boolean realignSchedule() {
+    Instant start = instantOf(appointmentDate, appointmentTime);
+    Instant end = start.plus(Duration.ofMinutes(durationMinutes));
+    if (start.equals(startsAt) && end.equals(endsAt)) {
+      return false;
+    }
+    startsAt = start;
+    endsAt = end;
+    return true;
+  }
+
+  // --- internals -------------------------------------------------------------------------------
+
+  private void schedule(LocalDate date, LocalTime time, int minutes) {
+    appointmentDate = date;
+    appointmentTime = time;
+    durationMinutes = minutes;
+    startsAt = instantOf(date, time);
+    endsAt = startsAt.plus(Duration.ofMinutes(minutes));
+  }
+
+  /** Fixes the final amounts. {@code inspection} is set when only the inspection fee is due. */
+  private void settle(long labor, long material, Long inspection) {
+    var pricing = Quotation.Pricing.of(labor, material, commissionRateBps);
+    finalLaborCost = labor;
+    finalMaterialCost = material;
+    inspectionFeeCharged = inspection;
+    finalTotal = pricing.estimatedTotal();
+    commissionAmount = pricing.commissionAmount();
+    workerProceeds = pricing.workerProceeds();
+    payableAmount = finalTotal;
+    paymentStatus = PaymentStatus.PENDING;
+  }
+
+  private void close(
+      BookingStatus target,
+      ClosureReason reason,
+      BookingAction action,
+      String note,
+      Actor actor,
+      Instant now) {
+    pendingAdjustment()
+        .ifPresent(
+            adjustment -> adjustment.decide(AdjustmentStatus.CANCELLED, actor.user(), null, now));
+    pendingReschedule()
+        .ifPresent(
+            reschedule -> reschedule.respond(RescheduleStatus.CANCELLED, actor.user(), null, now));
+    closureReason = reason;
+    closureNote = note;
+    closedBy = actor.user();
+    closedByRole = actor.role();
+    closedAt = now;
+    if (target == BookingStatus.CANCELLED) {
+      paymentStatus = PaymentStatus.NOT_REQUIRED;
+    }
+    transition(target, action, note, actor, now);
+  }
+
+  private BookingAdjustment pendingAdjustment(Long adjustmentId) {
+    return pendingAdjustment()
+        .filter(adjustment -> adjustment.getId().equals(adjustmentId))
+        .orElseThrow(() -> new ApiException(ErrorCode.BOOKING_STATUS_CONFLICT));
+  }
+
+  private CompletionReport currentReport() {
+    return latestReport()
+        .filter(CompletionReport::isSubmitted)
+        .orElseThrow(() -> new ApiException(ErrorCode.BOOKING_STATUS_CONFLICT));
+  }
+
+  private void requireNoPendingAdjustment() {
+    if (pendingAdjustment().isPresent()) {
+      throw new ApiException(ErrorCode.BOOKING_ADJUSTMENT_PENDING);
+    }
+  }
+
+  private void requireStatus(BookingStatus... allowed) {
+    for (BookingStatus candidate : allowed) {
+      if (candidate == status) {
+        return;
+      }
+    }
+    throw new ApiException(ErrorCode.BOOKING_STATUS_CONFLICT);
+  }
+
+  private static void requireRole(Actor actor, ActorRole role) {
+    if (actor.role() != role) {
+      throw new ApiException(ErrorCode.BOOKING_STATUS_CONFLICT);
+    }
+  }
+
+  private void transition(
+      BookingStatus target, BookingAction action, String note, Actor actor, Instant now) {
+    if (!status.canTransitionTo(target)) {
+      throw new ApiException(ErrorCode.BOOKING_STATUS_CONFLICT);
+    }
+    BookingStatus from = status;
+    status = target;
+    touch(now);
+    record(action, from, note, actor, now);
+  }
+
+  private void touch(Instant now) {
+    updatedAt = now;
+  }
+
+  private void record(
+      BookingAction action, BookingStatus from, String note, Actor actor, Instant now) {
+    events.add(new BookingEvent(this, action, from, note, actor, now));
+  }
+}

@@ -1,0 +1,36 @@
+# Local development profile (activated automatically by ./mvnw spring-boot:run).
+spring:
+  config:
+    # Load each developer's own credentials from the gitignored repository-root .env file.
+    # Path is relative to the working directory (backend/). OS environment variables win.
+    import: optional:file:../.env[.properties]
+  datasource:
+    # Dev only: create the database on first start if it does not exist yet.
+    # Prefer database/init.sql, which also sets the utf8mb4_unicode_ci collation.
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:home_repair}?createDatabaseIfNotExist=true&allowPublicKeyRetrieval=true&useUnicode=true&characterEncoding=UTF-8&connectionTimeZone=UTC
+  jpa:
+    show-sql: false
+
+app:
+  mail:
+    # Dev only: without MAIL_HOST the verification code is printed to the backend log.
+    log-codes: ${MAIL_LOG_CODES:true}
+  auth:
+    cookie:
+      # Browsers on http://localhost need a non-Secure cookie unless you serve over HTTPS.
+      secure: ${AUTH_COOKIE_SECURE:false}
+
+springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:true}
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:true}
+
+management:
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    org.flywaydb: info

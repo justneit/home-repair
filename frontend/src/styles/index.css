@@ -1,0 +1,159 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Home Repair design tokens — "Deep Forest & Lime".
+ * Components use these through Tailwind utilities (bg-primary, text-highlight-foreground, ...);
+ * never hardcode colors in components. See docs/design-system.md.
+ */
+@theme inline {
+  --font-sans: 'Be Vietnam Pro', ui-sans-serif, system-ui, sans-serif;
+  --font-heading: 'Plus Jakarta Sans', 'Be Vietnam Pro', ui-sans-serif, system-ui, sans-serif;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-highlight: var(--highlight);
+  --color-highlight-hover: var(--highlight-hover);
+  --color-highlight-foreground: var(--highlight-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-strong: var(--destructive-strong);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-success-strong: var(--success-strong);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning-strong: var(--warning-strong);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-info-strong: var(--info-strong);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}
+
+:root {
+  --radius: 0.75rem;
+
+  /* Brand */
+  --primary: #142d25;
+  --primary-hover: #214537;
+  --primary-foreground: #f5f6f0;
+  /* Lime: prominent CTAs and selected elements. Always paired with dark text. */
+  --highlight: #c5f36b;
+  --highlight-hover: #b5e45b;
+  --highlight-foreground: #142d25;
+
+  /* Surfaces & text */
+  --background: #f5f6f0;
+  --foreground: #17251e;
+  --card: #ffffff;
+  --card-foreground: #17251e;
+  --popover: #ffffff;
+  --popover-foreground: #17251e;
+  --secondary: #e8eee3;
+  --secondary-foreground: #142d25;
+  --muted: #eff2eb;
+  --muted-foreground: #65746b;
+  /* shadcn "accent" = subtle hover/interaction surface, not the lime brand accent. */
+  --accent: #eef2ea;
+  --accent-foreground: #142d25;
+  --border: #dfe5dc;
+  /* Darker than --border so form controls reach 3:1 against white. */
+  --input: #8a978e;
+  --ring: #214537;
+
+  /* Status: base hue for icons, borders and solid fills; *-strong for text on tinted surfaces. */
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --destructive-strong: #b91c1c;
+  --success: #15803d;
+  --success-foreground: #ffffff;
+  --success-strong: #166534;
+  --warning: #b45309;
+  --warning-foreground: #ffffff;
+  --warning-strong: #92400e;
+  --info: #2563eb;
+  --info-foreground: #ffffff;
+  --info-strong: #1d4ed8;
+}
+
+/* Not toggled anywhere yet; kept on-brand so a future dark mode starts from the same tokens. */
+.dark {
+  --primary: #c5f36b;
+  --primary-hover: #b5e45b;
+  --primary-foreground: #142d25;
+  --highlight: #c5f36b;
+  --highlight-hover: #b5e45b;
+  --highlight-foreground: #142d25;
+  --background: #0e1d18;
+  --foreground: #e9eee6;
+  --card: #15271f;
+  --card-foreground: #e9eee6;
+  --popover: #15271f;
+  --popover-foreground: #e9eee6;
+  --secondary: #1d342a;
+  --secondary-foreground: #e9eee6;
+  --muted: #1d342a;
+  --muted-foreground: #9daaa1;
+  --accent: #214537;
+  --accent-foreground: #e9eee6;
+  --border: #2a4237;
+  --input: #5d6f64;
+  --ring: #c5f36b;
+  --destructive: #f87171;
+  --destructive-strong: #fca5a5;
+  --success: #4ade80;
+  --success-strong: #86efac;
+  --warning: #fbbf24;
+  --warning-strong: #fcd34d;
+  --info: #60a5fa;
+  --info-strong: #93c5fd;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply scroll-smooth motion-reduce:scroll-auto;
+  }
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-heading tracking-tight text-balance;
+  }
+  /* Fallback focus indicator for elements without their own ring styles. */
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ring;
+  }
+  ::selection {
+    @apply bg-highlight text-highlight-foreground;
+  }
+}

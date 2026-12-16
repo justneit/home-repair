@@ -1,0 +1,48 @@
+# Dependencies
+node_modules/
+
+# Frontend build output
+frontend/dist/
+frontend/coverage/
+*.tsbuildinfo
+
+# Maven build output (the Maven Wrapper in .mvn/wrapper is tracked)
+target/
+
+# Local OSRM map data
+.local/osrm/
+
+# Local environment files and local configuration with credentials
+.env
+.env.*
+!.env.example
+application-local.yml
+application-local.yaml
+application-local.properties
+
+# Uploaded files (identity documents etc.) — never commit them
+backend/storage/
+storage/
+!/backend/src/main/java/com/homerepair/storage/
+!/backend/src/test/java/com/homerepair/storage/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# IDEs
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.classpath
+.project
+.settings/
+.factorypath
+*.swp
+
+# OS files
+.DS_Store
+Thumbs.db

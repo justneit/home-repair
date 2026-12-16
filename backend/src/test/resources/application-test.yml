@@ -1,0 +1,25 @@
+# Integration test profile. Uses a SEPARATE database (default home_repair_test), never the
+# development database. Tests delete all rows of the auth and worker tables in that database.
+spring:
+  config:
+    # Reuse the local MySQL credentials (DB_HOST, DB_PORT, DB_USERNAME, DB_PASSWORD) from ../.env.
+    import: optional:file:../.env[.properties]
+  datasource:
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${TEST_DB_NAME:home_repair_test}?createDatabaseIfNotExist=true&allowPublicKeyRetrieval=true&useUnicode=true&characterEncoding=UTF-8&connectionTimeZone=UTC
+
+app:
+  jwt:
+    # Test-only key (not used anywhere else).
+    secret: xfEINPBA3MYLV9ZUOec4A+HGErkfl2mvqmrcts+hDuQiAitS+x5mkEYCLUUrTagc
+  auth:
+    # Low work factor keeps the suite fast; production uses AUTH_BCRYPT_STRENGTH (default 12).
+    bcrypt-strength: 4
+    cookie:
+      secure: true
+      same-site: Strict
+  storage:
+    # Uploaded test files go to the build directory, never to the developer's storage.
+    root: target/test-storage
+  admin-bootstrap:
+    # Never pick up a developer's ADMIN_BOOTSTRAP_* values from .env during tests.
+    enabled: false
