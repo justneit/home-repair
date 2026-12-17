@@ -6,6 +6,7 @@ import {
   Clock,
   FileText,
   Info,
+  Sparkles,
   TrendingDown,
   UserCheck,
 } from 'lucide-react';
@@ -17,6 +18,12 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { NativeSelect } from '@/components/ui/native-select';
+import { aiApi } from '@/features/ai/api/ai-api';
+import {
+  AiPriceLevelBadge,
+  AiQuotationRangeBanner,
+} from '@/features/ai/components/AiQuotationReference';
+import type { AiAnalyzeResponse } from '@/features/ai/types';
 import { getApiError } from '@/features/auth/lib/error-messages';
 import { ChatServiceLink } from '@/features/chat/ChatLinks';
 import { bookingKeys } from '@/features/bookings/api/bookings-api';
@@ -51,6 +58,13 @@ export function CustomerQuotations({
 }) {
   const [sort, setSort] = useState<QuotationSort>('PRICE');
   const [choosing, setChoosing] = useState<CustomerQuotation | null>(null);
+  const aiBenchmark = useMutation({
+    mutationFn: () =>
+      aiApi.analyze({
+        description: request.description,
+        selectedCategoryId: request.category.id,
+      }),
+  });
   const quotations = useQuery({
     queryKey: [...quotationKeys.received(request.id), sort],
     queryFn: () => customerQuotationsApi.list(request.id, sort),
@@ -73,28 +87,43 @@ export function CustomerQuotations({
         <CardTitle as="h2" className="text-lg">
           Báo giá đã nhận{items.length > 0 && ` (${items.length})`}
         </CardTitle>
-        {items.length > 1 && (
-          <div className="flex items-center gap-2">
-            <label htmlFor="quotation-sort" className="text-sm font-semibold">
-              Sắp xếp
-            </label>
-            <NativeSelect
-              id="quotation-sort"
-              value={sort}
-              onChange={(event) => setSort(event.target.value as QuotationSort)}
-              className="h-10 w-auto"
+        <div className="flex flex-wrap items-center gap-2.5">
+          {items.length > 0 && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={aiBenchmark.isPending}
+              onClick={() => aiBenchmark.mutate()}
             >
-              {QUOTATION_SORT_OPTIONS.map(({ value, label }) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </NativeSelect>
-          </div>
-        )}
+              <Sparkles aria-hidden="true" />
+              {aiBenchmark.isPending ? 'Đang đối chiếu AI…' : 'Đối chiếu giá AI'}
+            </Button>
+          )}
+          {items.length > 1 && (
+            <div className="flex items-center gap-2">
+              <label htmlFor="quotation-sort" className="text-sm font-semibold">
+                Sắp xếp
+              </label>
+              <NativeSelect
+                id="quotation-sort"
+                value={sort}
+                onChange={(event) => setSort(event.target.value as QuotationSort)}
+                className="h-10 w-auto"
+              >
+                {QUOTATION_SORT_OPTIONS.map(({ value, label }) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+          )}
+        </div>
       </CardHeader>
       <CardContent className="grid gap-4">
         {request.status === 'OPEN' && <EstimateNotice />}
+        {aiBenchmark.data && <AiQuotationRangeBanner analysis={aiBenchmark.data} />}
         {quotations.isPending && <AccountLoading>Đang tải báo giá…</AccountLoading>}
         {quotations.isError && (
           <AccountFeedback error={quotations.error} retry={() => void quotations.refetch()} />
@@ -118,6 +147,7 @@ export function CustomerQuotations({
                   requestId={request.id}
                   lowest={active.length > 1 && quotation.id === lowest?.id}
                   earliest={active.length > 1 && quotation.id === earliestId}
+                  aiAnalysis={aiBenchmark.data}
                   onChoose={() => setChoosing(quotation)}
                 />
               </li>
@@ -147,12 +177,14 @@ function QuotationCard({
   requestId,
   lowest,
   earliest,
+  aiAnalysis,
   onChoose,
 }: {
   quotation: CustomerQuotation;
   requestId: number;
   lowest: boolean;
   earliest: boolean;
+  aiAnalysis?: AiAnalyzeResponse;
   onChoose: () => void;
 }) {
   const { worker } = quotation;
@@ -203,6 +235,7 @@ function QuotationCard({
               <Clock aria-hidden="true" /> Hẹn sớm nhất
             </Badge>
           )}
+          <AiPriceLevelBadge quotedTotal={quotation.price.estimatedTotal} analysis={aiAnalysis} />
         </div>
       </header>
 
