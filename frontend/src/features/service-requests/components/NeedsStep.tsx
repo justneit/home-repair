@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { fieldA11y } from '@/features/auth/lib/field-a11y';
+import { AiIssueAssistant } from '@/features/ai/components/AiIssueAssistant';
 import { categoryIcon } from '@/features/service-categories/lib/category-icon';
 import type { ServiceCategory } from '@/features/service-categories/types/service-category';
 import { AttachmentPicker } from '@/features/service-requests/components/AttachmentPicker';
@@ -173,6 +174,15 @@ export function NeedsStep({
           </span>
         </div>
       </div>
+
+      <AiIssueAssistant
+        description={description}
+        selectedCategoryId={categoryId}
+        onApplyCategory={(nextCategoryId) => {
+          setValue('categoryId', nextCategoryId, { shouldDirty: true, shouldValidate: true });
+          setValue('issue', null);
+        }}
+      />
 
       <div className="grid gap-2">
         <Label htmlFor="request-title">Tiêu đề yêu cầu</Label>

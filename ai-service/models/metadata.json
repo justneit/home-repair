@@ -1,0 +1,42 @@
+{
+  "model_version": "1.0.0",
+  "trained_at": "2026-12-16T11:13:35.921806+00:00",
+  "categories": [
+    "Điện dân dụng",
+    "Sửa chữa đường nước",
+    "Sửa chữa máy lạnh",
+    "Sửa chữa điện gia dụng",
+    "Sửa khóa",
+    "Sơn và sửa chữa nhà",
+    "Mộc và nội thất",
+    "Dịch vụ sửa chữa khác"
+  ],
+  "urgency_labels": [
+    "LOW",
+    "MEDIUM",
+    "HIGH"
+  ],
+  "dataset_sizes": {
+    "total": 2894,
+    "train": 2025,
+    "val": 434,
+    "test": 435
+  },
+  "selected_models": {
+    "category_classifier": "Calibrated Linear SVM (Word+Char TF-IDF)",
+    "urgency_classifier": "Logistic Regression (Word+Char TF-IDF)",
+    "price_regressor": "HistGradientBoosting Regressor (Log-Price)"
+  },
+  "test_metrics": {
+    "category_accuracy": 0.9747,
+    "category_macro_f1": 0.9736,
+    "urgency_accuracy": 0.9747,
+    "urgency_macro_f1": 0.9753,
+    "price": {
+      "mae_vnd": 67057.0,
+      "rmse_vnd": 129178.0,
+      "mape_pct": 11.21,
+      "r2": 0.9007
+    }
+  }
+}
