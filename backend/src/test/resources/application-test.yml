@@ -23,3 +23,12 @@ app:
   admin-bootstrap:
     # Never pick up a developer's ADMIN_BOOTSTRAP_* values from .env during tests.
     enabled: false
+  vnpay:
+    # Automated tests always use the local mock provider, never the real Sandbox.
+    mode: mock
+    tmn-code: ""
+    hash-secret: ""
+  finance:
+    scheduler:
+      # Tests call the services directly.
+      enabled: false

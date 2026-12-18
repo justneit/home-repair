@@ -59,6 +59,21 @@ public enum ErrorCode {
       HttpStatus.CONFLICT, "An appointment change is waiting for a response"),
   BOOKING_ACTION_TOO_EARLY(
       HttpStatus.CONFLICT, "This action is only possible after the appointment time"),
+  WORKER_FINANCIALLY_RESTRICTED(
+      HttpStatus.CONFLICT,
+      "The worker's financial obligations do not allow taking new work right now"),
+  PAYMENT_STATUS_CONFLICT(
+      HttpStatus.CONFLICT, "The action is not allowed in the current payment status"),
+  PAYMENT_ONLINE_PENDING(
+      HttpStatus.CONFLICT, "An online payment is still being processed; wait for its result"),
+  FINANCE_STATUS_CONFLICT(
+      HttpStatus.CONFLICT, "The action is not allowed in the current financial status"),
+  INSUFFICIENT_BALANCE(HttpStatus.CONFLICT, "The available balance is not sufficient"),
+  BANK_ACCOUNT_NOT_VERIFIED(
+      HttpStatus.CONFLICT, "A verified bank account is required for withdrawals"),
+  WALLET_FROZEN(HttpStatus.CONFLICT, "The wallet is frozen by an administrator"),
+  PAYMENT_PROVIDER_UNAVAILABLE(
+      HttpStatus.SERVICE_UNAVAILABLE, "The payment provider is currently not available"),
   WORKER_UNAVAILABLE(
       HttpStatus.FORBIDDEN, "Turn on availability to discover jobs and send quotations"),
   SERVICE_CATEGORY_NAME_EXISTS(HttpStatus.CONFLICT, "Service category name already exists"),

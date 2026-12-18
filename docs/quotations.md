@@ -49,11 +49,12 @@ or the attachments' original file names.
 Amounts are whole VND. `estimatedTotal = laborCost + materialCost`. The inspection fee (optional)
 applies only if the customer declines the repair and is not part of the total.
 
-Commission is an **estimate only**: `round_half_up(laborCost × rate)`, materials excluded. The rate
-comes from `app.quotations.commission-rate` (`APP_QUOTATION_COMMISSION_RATE`, default `0.10`) and
-is stored per quotation in basis points (`commission_rate_bps`) together with `commission_amount`
-and `worker_proceeds`, so later configuration changes do not alter existing quotations. Nothing is
-deducted or collected. The frontend previews the same calculation; the server stores the
+Commission on a quotation is an **estimate**: `round_half_up(laborCost × rate)`, materials excluded.
+The rate is the current finance policy (`finance_policies`, default 10 %, changed by admins) and is
+stored per quotation in basis points (`commission_rate_bps`) together with `commission_amount` and
+`worker_proceeds`, so later policy changes do not alter existing quotations. The commission is
+collected only when the booking is paid (see [Financial system](finance.md)); a worker over the debt
+limit or with overdue debt cannot submit or update quotations. The frontend previews the same calculation; the server stores the
 authoritative values.
 
 Validation: labor 10,000–500,000,000; materials 0–500,000,000 (default 0); inspection fee

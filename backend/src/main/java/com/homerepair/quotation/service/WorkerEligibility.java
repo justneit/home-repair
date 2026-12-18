@@ -40,7 +40,12 @@ public class WorkerEligibility {
     /** The request is no longer open for quotations. */
     REQUEST_CLOSED,
     /** The worker already has another appointment overlapping the proposed one. */
-    SCHEDULE_CONFLICT
+    SCHEDULE_CONFLICT,
+    /**
+     * Debt over the limit, overdue debt, a frozen wallet or not enough capacity for the platform
+     * commission of this quotation.
+     */
+    FINANCIAL_RESTRICTION
   }
 
   /** A worker with what matching needs, loaded inside the caller's transaction. */

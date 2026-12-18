@@ -1,8 +1,8 @@
 package com.homerepair.booking.enums;
 
 /**
- * Payment state prepared for the payment module. This phase never collects money and never sets
- * {@link #PAID}.
+ * Payment state of a booking as seen by the booking module. The finance module owns the invoice,
+ * payment attempts and refunds; it sets {@link #PAID} only after a verified payment.
  */
 public enum PaymentStatus {
   /** Nothing is payable yet. */
@@ -11,6 +11,6 @@ public enum PaymentStatus {
   PENDING,
   /** The booking ended without anything to pay. */
   NOT_REQUIRED,
-  /** Reserved for the payment module. */
+  /** Verified full payment (VNPay IPN/query or cash confirmed by both parties or an admin). */
   PAID
 }

@@ -5,5 +5,7 @@ public enum ActorRole {
   CUSTOMER,
   WORKER,
   /** Migrations and automatic changes. */
-  SYSTEM
+  SYSTEM,
+  /** An administrator resolving a dispute or a payment. */
+  ADMIN
 }

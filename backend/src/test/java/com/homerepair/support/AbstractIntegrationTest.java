@@ -52,6 +52,30 @@ public abstract class AbstractIntegrationTest {
         .as("integration tests must only run against a *_test database")
         .endsWith("_test");
     jdbc.update("DELETE FROM in_app_notifications");
+    // Finance tables, children first. The seeded default policy (no creator) stays.
+    for (String table :
+        new String[] {
+          "finance_audit_logs",
+          "payment_provider_events",
+          "refunds",
+          "payment_disputes",
+          "withdrawal_requests",
+          "worker_bank_accounts",
+          "deposit_refunds",
+          "worker_earnings",
+          "cash_payments",
+          "payment_transactions",
+          "wallet_deposits",
+          "worker_debts",
+          "commission_reservations",
+          "ledger_postings",
+          "ledger_transactions",
+          "booking_invoices",
+          "worker_wallets"
+        }) {
+      jdbc.update("DELETE FROM " + table);
+    }
+    jdbc.update("DELETE FROM finance_policies WHERE created_by_id IS NOT NULL");
     jdbc.update("DELETE FROM chat_conversations");
     jdbc.update("DELETE FROM chat_dispute_resolutions");
     jdbc.update("DELETE FROM chat_send_limits");

@@ -12,6 +12,8 @@ customer profile, saved addresses, and password changes
 management (see [docs/quotations.md](docs/quotations.md)), and bookings with service execution,
 price adjustments, rescheduling and completion (see [docs/bookings.md](docs/bookings.md)), plus private
 transaction chat and in-app notifications (see [API and retention policy](docs/chat-and-notifications.md)).
+Payments (VNPay Sandbox or cash), worker wallets, commission, settlement and simulated withdrawals are
+described in [docs/finance.md](docs/finance.md).
 Customers can save map pins and workers can navigate to confirmed destinations in Homivo.
 See [maps and live navigation](docs/maps-and-navigation.md) for provider setup and limitations.
 
@@ -198,7 +200,7 @@ Full details: [docs/authentication.md](docs/authentication.md).
 - **Google sign-in:** customers only; set `GOOGLE_CLIENT_ID` (backend) and `VITE_GOOGLE_CLIENT_ID` (frontend).
 - **Protected areas:** `/api/v1/customer/**` (CUSTOMER, including
   [service requests](docs/service-requests.md) and received [quotations](docs/quotations.md)),
-  `/api/v1/worker/verification/**` (WORKER), `/api/v1/worker/profile/manage/**` (WORKER), other
+  `/api/v1/worker/verification/**` (WORKER), `/api/v1/worker/wallet/**` and `/api/v1/worker/earnings` (WORKER), `/api/v1/worker/profile/manage/**` (WORKER), other
   `/api/v1/worker/**` (APPROVED WORKER, including jobs, quotations and [bookings](docs/bookings.md)), and
   `/api/v1/admin/**` (ADMIN). See [Worker profile and availability](docs/worker-profile.md) for the
   worker dashboard and public profile APIs.
@@ -218,7 +220,7 @@ Full details: [docs/authentication.md](docs/authentication.md).
 | `APP_STORAGE_ROOT` | `storage` (in `backend/`) | Private directory for uploaded files: worker documents, avatars, request attachments (gitignored) |
 | `APP_STORAGE_MAX_FILE_SIZE` | `5MB` | Max size per uploaded file |
 | `APP_SERVICE_REQUEST_MAX_VIDEO_SIZE` | `20MB` | Max size of a service request video (keep below `spring.servlet.multipart.max-file-size`, 25MB) |
-| `APP_QUOTATION_COMMISSION_RATE` | `0.10` | Estimated platform commission on labor costs shown on quotations (estimate only; not collected) |
+| `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET` | empty (mock provider) | VNPay Sandbox credentials; see [Financial system](docs/finance.md) for all `APP_VNPAY_*` / `APP_FINANCE_*` variables |
 
 ### Creating the initial admin account
 

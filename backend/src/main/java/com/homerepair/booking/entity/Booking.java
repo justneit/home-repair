@@ -229,8 +229,12 @@ public class Booking {
   @BatchSize(size = 50)
   private List<CompletionReport> reports = new ArrayList<>();
 
-  /** Creates the confirmed booking of a just-accepted quotation. */
-  public static Booking confirm(Quotation quotation, Actor actor, Instant now) {
+  /**
+   * Creates the confirmed booking of a just-accepted quotation. {@code commissionRateBps} is the
+   * rate of the financial policy in force now; it is preserved for the whole booking.
+   */
+  public static Booking confirm(
+      Quotation quotation, int commissionRateBps, Actor actor, Instant now) {
     ServiceRequest request = quotation.getRequest();
     Booking booking = new Booking();
     booking.request = request;
@@ -247,7 +251,7 @@ public class Booking {
     booking.inspectionFee = quotation.getInspectionFee();
     booking.agreedTotal = quotation.getEstimatedTotal();
     booking.priceVersion = 1;
-    booking.commissionRateBps = quotation.getCommissionRateBps();
+    booking.commissionRateBps = commissionRateBps;
     booking.address = request.getAddress().copy();
     booking.paymentStatus = PaymentStatus.NOT_DUE;
     booking.confirmedAt = now;
@@ -549,6 +553,85 @@ public class Booking {
         actor,
         now);
     paymentStatus = PaymentStatus.NOT_DUE;
+  }
+
+  // --- payment (finance module) ----------------------------------------------------------------
+
+  /**
+   * The finance module verified the full payment. A confirmed repair becomes {@code COMPLETED}; a
+   * terminated booking with an inspection fee keeps its status and is marked paid.
+   */
+  public void completePayment(Actor actor, Instant now) {
+    if (paymentStatus != PaymentStatus.PENDING) {
+      throw new ApiException(ErrorCode.BOOKING_STATUS_CONFLICT);
+    }
+    paymentStatus = PaymentStatus.PAID;
+    if (status == BookingStatus.AWAITING_PAYMENT) {
+      closedAt = now;
+      transition(BookingStatus.COMPLETED, BookingAction.PAYMENT_COMPLETED, null, actor, now);
+    } else if (status == BookingStatus.TERMINATED) {
+      touch(now);
+      record(BookingAction.PAYMENT_COMPLETED, status, null, actor, now);
+    } else {
+      throw new ApiException(ErrorCode.BOOKING_STATUS_CONFLICT);
+    }
+  }
+
+  /**
+   * A payment dispute resolution changed what is payable. {@code inspectionOnly} charges only the
+   * given amount as inspection fee. A zero amount waives the payment (no transaction is created).
+   */
+  public void reviseSettlement(
+      long labor, long material, boolean inspectionOnly, String note, Actor actor, Instant now) {
+    if (paymentStatus != PaymentStatus.PENDING
+        || (status != BookingStatus.AWAITING_PAYMENT && status != BookingStatus.TERMINATED)) {
+      throw new ApiException(ErrorCode.BOOKING_STATUS_CONFLICT);
+    }
+    if (labor + material == 0) {
+      waive(note, actor, now);
+      return;
+    }
+    applySettlement(labor, material, inspectionOnly);
+    touch(now);
+    record(BookingAction.SETTLEMENT_REVISED, status, note, actor, now);
+  }
+
+  /** An administrator resolves an open dispute by fixing the final payable amount. */
+  public void resolveDispute(
+      long labor, long material, boolean inspectionOnly, String note, Actor actor, Instant now) {
+    requireStatus(BookingStatus.DISPUTED);
+    if (labor + material == 0) {
+      paymentStatus = PaymentStatus.NOT_REQUIRED;
+      transition(BookingStatus.COMPLETED, BookingAction.DISPUTE_RESOLVED, note, actor, now);
+      return;
+    }
+    applySettlement(labor, material, inspectionOnly);
+    transition(BookingStatus.AWAITING_PAYMENT, BookingAction.DISPUTE_RESOLVED, note, actor, now);
+  }
+
+  private void waive(String note, Actor actor, Instant now) {
+    finalLaborCost = 0L;
+    finalMaterialCost = 0L;
+    inspectionFeeCharged = null;
+    finalTotal = 0L;
+    commissionAmount = 0L;
+    workerProceeds = 0L;
+    payableAmount = 0L;
+    paymentStatus = PaymentStatus.NOT_REQUIRED;
+    if (status == BookingStatus.AWAITING_PAYMENT) {
+      closedAt = now;
+      transition(BookingStatus.COMPLETED, BookingAction.PAYMENT_WAIVED, note, actor, now);
+    } else {
+      touch(now);
+      record(BookingAction.PAYMENT_WAIVED, status, note, actor, now);
+    }
+  }
+
+  private void applySettlement(long labor, long material, boolean inspectionOnly) {
+    if (labor < 0 || material < 0 || (inspectionOnly && material != 0)) {
+      throw new ApiException(ErrorCode.VALIDATION_ERROR);
+    }
+    settle(labor, material, inspectionOnly ? labor : null);
   }
 
   // --- derived state ---------------------------------------------------------------------------

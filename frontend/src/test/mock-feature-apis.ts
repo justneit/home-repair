@@ -51,3 +51,14 @@ export async function mockBookingsApiModule(importOriginal: () => Promise<unknow
     workerBookingsApi: mockAll(actual.workerBookingsApi),
   };
 }
+
+/** Factory for `vi.mock('@/features/finance/api', ...)`. */
+export async function mockFinanceApiModule(importOriginal: () => Promise<unknown>) {
+  const actual = (await importOriginal()) as typeof import('@/features/finance/api');
+  return {
+    ...actual,
+    customerPaymentsApi: mockAll(actual.customerPaymentsApi),
+    workerFinanceApi: mockAll(actual.workerFinanceApi),
+    vnpayApi: mockAll(actual.vnpayApi),
+  };
+}

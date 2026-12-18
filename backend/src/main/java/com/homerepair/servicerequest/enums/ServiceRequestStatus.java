@@ -41,7 +41,7 @@ public enum ServiceRequestStatus {
           WORKER_CANCELLED, Set.of(OPEN, CANCELLED),
           CANCELLED, Set.of(),
           TERMINATED, Set.of(),
-          DISPUTED, Set.of());
+          DISPUTED, Set.of(AWAITING_PAYMENT, COMPLETED));
 
   public boolean canTransitionTo(ServiceRequestStatus target) {
     return TRANSITIONS.get(this).contains(target);

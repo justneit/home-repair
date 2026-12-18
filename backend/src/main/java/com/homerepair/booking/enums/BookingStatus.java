@@ -19,13 +19,13 @@ public enum BookingStatus {
   AWAITING_CONFIRMATION,
   /** The customer confirmed the results; the final amount is due (payment module). */
   AWAITING_PAYMENT,
-  /** Paid and settled. Reserved for the payment module; never set in this phase. */
+  /** Paid (verified online or cash payment) or nothing payable after a resolution. */
   COMPLETED,
   /** Cancelled before the work started, or ended by a no-show. See the closure reason. */
   CANCELLED,
   /** Stopped after inspection (unable to repair, adjustment rejected, customer declined). */
   TERMINATED,
-  /** A party opened a dispute; resolved outside the system for now (no automatic resolution). */
+  /** A party opened a dispute; an administrator resolves it with a final amount (finance). */
   DISPUTED;
 
   private static final Map<BookingStatus, Set<BookingStatus>> TRANSITIONS =
@@ -39,7 +39,7 @@ public enum BookingStatus {
           COMPLETED, EnumSet.noneOf(BookingStatus.class),
           CANCELLED, EnumSet.noneOf(BookingStatus.class),
           TERMINATED, EnumSet.noneOf(BookingStatus.class),
-          DISPUTED, EnumSet.noneOf(BookingStatus.class));
+          DISPUTED, EnumSet.of(AWAITING_PAYMENT, COMPLETED));
 
   /** Statuses in which the worker's time is reserved; new appointments may not overlap them. */
   public static final Set<BookingStatus> BLOCKING_SCHEDULE =

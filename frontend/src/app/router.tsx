@@ -12,6 +12,7 @@ import {
   AdminChatDisputeDetailPage,
 } from '@/pages/admin/AdminChatDisputesPage';
 import { AdminHomePage } from '@/pages/admin/AdminHomePage';
+import { AdminFinancePage } from '@/pages/admin/finance/AdminFinancePage';
 import { AdminServiceCategoriesPage } from '@/pages/admin/AdminServiceCategoriesPage';
 import { AdminWorkerVerificationDetailPage } from '@/pages/admin/AdminWorkerVerificationDetailPage';
 import { AdminWorkerVerificationsPage } from '@/pages/admin/AdminWorkerVerificationsPage';
@@ -19,6 +20,7 @@ import { LoginPage } from '@/pages/auth/LoginPage';
 import { RegisterPage } from '@/pages/auth/RegisterPage';
 import { CustomerAccountPage } from '@/pages/customer/CustomerAccountPage';
 import { CustomerAddressesPage } from '@/pages/customer/CustomerAddressesPage';
+import { CustomerPaymentsPage } from '@/pages/customer/CustomerPaymentsPage';
 import { CustomerSettingsPage } from '@/pages/customer/CustomerSettingsPage';
 import { CustomerProfilePage } from '@/pages/customer/CustomerProfilePage';
 import { EditServiceRequestPage } from '@/pages/customer/requests/EditServiceRequestPage';
@@ -34,6 +36,10 @@ import { ServicesPage } from '@/pages/marketplace/ServicesPage';
 import { WorkerBookingDetailPage } from '@/pages/worker/bookings/WorkerBookingDetailPage';
 import { WorkerBookingsPage } from '@/pages/worker/bookings/WorkerBookingsPage';
 import { WorkerHomePage } from '@/pages/worker/WorkerHomePage';
+import { WorkerEarningsPage } from '@/pages/worker/WorkerEarningsPage';
+import { WorkerWalletPage } from '@/pages/worker/WorkerWalletPage';
+import { VnpayMockPage } from '@/pages/payments/VnpayMockPage';
+import { VnpayReturnPage } from '@/pages/payments/VnpayReturnPage';
 import { WorkerJobDetailPage } from '@/pages/worker/jobs/WorkerJobDetailPage';
 import { WorkerJobsPage } from '@/pages/worker/jobs/WorkerJobsPage';
 import { WorkerQuotationDetailPage } from '@/pages/worker/quotations/WorkerQuotationDetailPage';
@@ -50,6 +56,7 @@ const customerAccountPages: Record<string, React.ReactNode> = {
   [CUSTOMER_PAGES.notifications.to]: <NotificationsPage />,
   [CUSTOMER_PAGES.profile.to]: <CustomerProfilePage />,
   [CUSTOMER_PAGES.addresses.to]: <CustomerAddressesPage />,
+  [CUSTOMER_PAGES.payments.to]: <CustomerPaymentsPage />,
   [CUSTOMER_PAGES.settings.to]: <CustomerSettingsPage />,
 };
 
@@ -125,6 +132,9 @@ export const routes: RouteObject[] = [
           { path: '/worker/settings', element: <WorkerSettingsPage /> },
           { path: '/worker/messages', element: <MessagesPage /> },
           { path: '/worker/notifications', element: <NotificationsPage /> },
+          // Reachable after a suspension too, so debts can be repaid and balances withdrawn.
+          { path: '/worker/wallet', element: <WorkerWalletPage /> },
+          { path: '/worker/earnings', element: <WorkerEarningsPage /> },
           {
             element: <RequireApprovedWorker />,
             children: [
@@ -157,6 +167,22 @@ export const routes: RouteObject[] = [
             element: <AdminWorkerVerificationDetailPage />,
           },
           { path: '/admin/service-categories', element: <AdminServiceCategoriesPage /> },
+          { path: '/admin/finance', element: <AdminFinancePage /> },
+          { path: '/admin/finance/:section', element: <AdminFinancePage /> },
+          { path: '/admin/finance/:section/:id', element: <AdminFinancePage /> },
+        ],
+      },
+    ],
+  },
+  {
+    // VNPay return and the local mock checkout (customers pay invoices, workers deposits).
+    element: <ProtectedRoute allowedRoles={['CUSTOMER', 'WORKER']} />,
+    children: [
+      {
+        element: <PublicLayout />,
+        children: [
+          { path: '/payments/vnpay-return', element: <VnpayReturnPage /> },
+          { path: '/payments/vnpay-mock', element: <VnpayMockPage /> },
         ],
       },
     ],

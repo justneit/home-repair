@@ -3,6 +3,7 @@ package com.homerepair.worker.service;
 import com.homerepair.common.exception.ApiException;
 import com.homerepair.common.exception.ErrorCode;
 import com.homerepair.common.response.PageResponse;
+import com.homerepair.finance.wallet.WalletStore;
 import com.homerepair.notification.BusinessNotifications;
 import com.homerepair.user.entity.User;
 import com.homerepair.user.repository.UserRepository;
@@ -41,6 +42,7 @@ public class WorkerVerificationReviewService {
   private final WorkerProfileRepository profileRepository;
   private final WorkerVerificationEventRepository eventRepository;
   private final UserRepository userRepository;
+  private final WalletStore wallets;
   private final Clock clock;
 
   public WorkerVerificationReviewService(
@@ -49,12 +51,14 @@ public class WorkerVerificationReviewService {
       WorkerProfileRepository profileRepository,
       WorkerVerificationEventRepository eventRepository,
       UserRepository userRepository,
+      WalletStore wallets,
       Clock clock) {
     this.notifications = notifications;
     this.applicationRepository = applicationRepository;
     this.profileRepository = profileRepository;
     this.eventRepository = eventRepository;
     this.userRepository = userRepository;
+    this.wallets = wallets;
     this.clock = clock;
   }
 
@@ -167,6 +171,8 @@ public class WorkerVerificationReviewService {
             .findByIdForUpdate(profile.getUser().getId())
             .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND))
             .changeFullName(application.getFullName());
+        // Every approved worker has exactly one wallet (idempotent on re-approval).
+        wallets.ensure(profile.getId());
       }
       case REJECTED -> {
         application.reject(admin, now, reason);

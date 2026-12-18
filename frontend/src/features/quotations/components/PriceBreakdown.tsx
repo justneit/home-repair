@@ -41,7 +41,8 @@ export function PriceBreakdown({
             <dd className="font-bold">{formatMoney(commission.workerProceeds)}</dd>
           </div>
           <p className="text-xs text-muted-foreground">
-            Chỉ là ước tính, không tính trên vật tư. Giai đoạn này nền tảng chưa thu phí.
+            Chỉ là ước tính, không tính trên vật tư. Tỷ lệ được giữ cố định khi lịch hẹn được xác
+            nhận.
           </p>
         </div>
       )}

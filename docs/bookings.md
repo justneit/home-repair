@@ -52,7 +52,7 @@ appointment as the application reads it.
 | `IN_PROGRESS` | Repair under the approved price | `IN_PROGRESS` |
 | `AWAITING_CONFIRMATION` | Report submitted, customer reviews | `IN_PROGRESS` |
 | `AWAITING_PAYMENT` | Customer confirmed; final amount fixed | `AWAITING_PAYMENT` |
-| `COMPLETED` | Reserved for the payment module (Phase 11) | `COMPLETED` |
+| `COMPLETED` | Paid (verified VNPay payment, confirmed cash or admin resolution) | `COMPLETED` |
 | `CANCELLED` | Cancelled before execution or no-show | `CANCELLED`, or `WORKER_CANCELLED` (reopenable) |
 | `TERMINATED` | Stopped after inspection | `TERMINATED` |
 | `DISPUTED` | Dispute opened; no further actions | `DISPUTED` |
@@ -112,8 +112,8 @@ after photos (JPEG/PNG/WebP ≤ 5 MB, re-encoded without metadata, stored privat
 
 On confirmation the booking fixes `final_labor_cost`, `final_material_cost`, `final_total`,
 `payable_amount`, `commission_amount` (10 % — the preserved rate — of the approved labor only,
-rounded half up) and `worker_proceeds`, and sets `payment_status = PENDING`. Nothing is paid,
-collected or deducted. Terminations with a fee set `inspection_fee_charged` and `PENDING`; other
+rounded half up) and `worker_proceeds`, and sets `payment_status = PENDING`; the finance module
+then issues the invoice (see [Financial system](finance.md)). Terminations with a fee set `inspection_fee_charged` and `PENDING`; other
 closures set `NOT_REQUIRED`.
 
 ## Privacy and authorization
@@ -208,10 +208,7 @@ Migrations: `V20261205100000__create_bookings_tables.sql` (also widens
 
 ## Integration points for later modules
 
-- **Payment (Phase 11):** start from `AWAITING_PAYMENT` bookings (or `TERMINATED` ones with
-  `payment_status = PENDING`); pay `payable_amount`, then move the booking to `COMPLETED`
-  (`BookingStatus` already allows `AWAITING_PAYMENT → COMPLETED`) and set `PAID`.
-- **Commission / balances:** use `commission_amount` and `worker_proceeds` fixed at confirmation.
+- **Payment and commission:** implemented by the finance module ([Financial system](finance.md)).
 - **Disputes:** `DISPUTED` bookings wait for an admin resolution module; none exists yet.
 - **Notifications / chat:** subscribe to the booking events; none are sent now.
 - **Reviews:** allow them for `COMPLETED` bookings.
@@ -221,6 +218,5 @@ Migrations: `V20261205100000__create_bookings_tables.sql` (also widens
 - No notifications or chat: the other side sees changes when they open or refresh the page.
 - No GPS tracking; "on the way" and "arrived" are reported by the worker.
 - Disputes are only recorded; there is no admin UI to resolve them.
-- `COMPLETED` is never reached until the payment module exists.
 - No automatic no-show detection or fees; time-based rules use the server clock in Vietnam time.
 - The worker calendar loads at most 100 bookings per month.
