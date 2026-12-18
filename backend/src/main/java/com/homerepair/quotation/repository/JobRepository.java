@@ -38,6 +38,7 @@ public interface JobRepository extends Repository<ServiceRequest, Long> {
           """
           select r from ServiceRequest r
           where r.status = com.homerepair.servicerequest.enums.ServiceRequestStatus.OPEN
+            and r.customer.status = com.homerepair.user.enums.AccountStatus.ACTIVE
             and r.category.active = true
             and r.category.id in :categoryIds
             and exists (
@@ -65,6 +66,7 @@ public interface JobRepository extends Repository<ServiceRequest, Long> {
           """
           select count(r) from ServiceRequest r
           where r.status = com.homerepair.servicerequest.enums.ServiceRequestStatus.OPEN
+            and r.customer.status = com.homerepair.user.enums.AccountStatus.ACTIVE
             and r.category.active = true
             and r.category.id in :categoryIds
             and exists (

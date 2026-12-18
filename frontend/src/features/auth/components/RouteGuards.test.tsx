@@ -80,7 +80,9 @@ describe('route guards and session lifecycle', () => {
     vi.mocked(authApi.refresh).mockResolvedValue(makeAuthResponse('ADMIN'));
     const { router } = renderApp(path);
 
-    expect(await screen.findByText('Xin chào, Nguyen Van A!')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Bảng điều khiển quản trị' }),
+    ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/admin');
   });
 

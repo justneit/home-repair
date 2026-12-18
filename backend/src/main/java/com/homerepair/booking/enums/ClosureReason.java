@@ -14,11 +14,16 @@ public enum ClosureReason {
   ADJUSTMENT_REJECTED,
   /** The customer declined the repair after the inspection; the agreed inspection fee applies. */
   CUSTOMER_DECLINED,
-  DISPUTE;
+  DISPUTE,
+  /**
+   * Cancelled by an administrator before execution (e.g. a suspended account or a dispute
+   * decision). The request returns to the customer, who may reopen it.
+   */
+  ADMIN_CANCELLED;
 
   /** Whether the request returns to the customer for reopening (the worker did not deliver). */
   public boolean releasesRequest() {
-    return this == WORKER_CANCELLED || this == WORKER_NO_SHOW;
+    return this == WORKER_CANCELLED || this == WORKER_NO_SHOW || this == ADMIN_CANCELLED;
   }
 
   /** Whether the agreed inspection fee becomes payable (the inspection actually happened). */

@@ -1,5 +1,6 @@
 package com.homerepair.worker.service;
 
+import com.homerepair.audit.AdminAudit;
 import com.homerepair.common.exception.ApiException;
 import com.homerepair.common.exception.ErrorCode;
 import com.homerepair.common.response.PageResponse;
@@ -44,6 +45,7 @@ public class WorkerVerificationReviewService {
   private final UserRepository userRepository;
   private final WalletStore wallets;
   private final Clock clock;
+  private final AdminAudit audit;
 
   public WorkerVerificationReviewService(
       BusinessNotifications notifications,
@@ -52,7 +54,8 @@ public class WorkerVerificationReviewService {
       WorkerVerificationEventRepository eventRepository,
       UserRepository userRepository,
       WalletStore wallets,
-      Clock clock) {
+      Clock clock,
+      AdminAudit audit) {
     this.notifications = notifications;
     this.applicationRepository = applicationRepository;
     this.profileRepository = profileRepository;
@@ -60,6 +63,7 @@ public class WorkerVerificationReviewService {
     this.userRepository = userRepository;
     this.wallets = wallets;
     this.clock = clock;
+    this.audit = audit;
   }
 
   /** Lists the current application of each worker; pending ones oldest first, others newest. */
@@ -189,6 +193,16 @@ public class WorkerVerificationReviewService {
             profile, application, action, from, application.getStatus(), reason, admin, now));
     notifications.verification(
         profile.getUser().getId(), adminId, applicationId, action.name(), now);
+    audit.record(
+        AdminAudit.Entry.of(
+                adminId,
+                "WORKER_VERIFICATION_" + action.name(),
+                AdminAudit.Category.VERIFICATION,
+                "WORKER_APPLICATION",
+                applicationId)
+            .reason(reason)
+            .change(from.name(), application.getStatus().name())
+            .outcome(action.name()));
     return detail(applicationId);
   }
 

@@ -5,6 +5,7 @@ import static com.homerepair.common.persistence.DatabaseUtc.*;
 import com.homerepair.common.exception.*;
 import com.homerepair.notification.NotificationService;
 import com.homerepair.notification.NotificationService.Notice;
+import com.homerepair.settings.SystemSettings;
 import java.time.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -18,6 +19,12 @@ public class ReviewPolicy {
   private final JdbcClient db;
   private final Clock clock;
   private final NotificationService notices;
+  private final SystemSettings settings;
+
+  /** Submission window after completion (lenient after an administrator shortens it). */
+  Duration submissionWindow() {
+    return settings.lenientDuration(SystemSettings.Key.REVIEW_SUBMISSION_DAYS);
+  }
 
   // The completion transition is authoritative even when a dispute was closed earlier.
   private static final String ELIGIBLE =
@@ -36,14 +43,16 @@ public class ReviewPolicy {
     var now = clock.instant();
     return db.sql(
             "SELECT e.created_at " + ELIGIBLE + " AND b.id=? AND e.created_at BETWEEN ? AND ?")
-        .params(booking, write(now.minus(Duration.ofDays(30))), write(now))
+        .params(booking, write(now.minus(submissionWindow())), write(now))
         .query(LocalDateTime.class)
         .optional()
         .isPresent();
   }
 
   boolean editable(Instant created) {
-    return !clock.instant().isAfter(created.plus(Duration.ofDays(7)));
+    return !clock
+        .instant()
+        .isAfter(created.plus(settings.lenientDuration(SystemSettings.Key.REVIEW_EDIT_DAYS)));
   }
 
   long owner(long customer, long booking, boolean lock) {
@@ -70,7 +79,7 @@ public class ReviewPolicy {
                     AND NOT EXISTS (SELECT 1 FROM in_app_notifications n WHERE n.recipient_id=b.customer_id AND n.event_key=CONCAT('review-reminder:',b.id))
                     ORDER BY e.created_at LIMIT 200 FOR UPDATE OF b SKIP LOCKED
                     """)
-            .params(write(now.minus(Duration.ofDays(30))), write(now.minus(Duration.ofDays(1))))
+            .params(write(now.minus(submissionWindow())), write(now.minus(Duration.ofDays(1))))
             .query((rs, i) -> new long[] {rs.getLong(1), rs.getLong(2), rs.getLong(3)})
             .list();
     for (var row : rows)

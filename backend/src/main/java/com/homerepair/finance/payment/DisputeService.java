@@ -17,6 +17,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Service;
@@ -66,6 +67,7 @@ public class DisputeService {
   private final FinanceAudit audit;
   private final FinanceNotifications notifications;
   private final Clock clock;
+  private final ApplicationEventPublisher events;
 
   public DisputeService(
       JdbcClient db,
@@ -76,7 +78,9 @@ public class DisputeService {
       RefundService refunds,
       FinanceAudit audit,
       FinanceNotifications notifications,
-      Clock clock) {
+      Clock clock,
+      ApplicationEventPublisher events) {
+    this.events = events;
     this.db = db;
     this.invoices = invoices;
     this.bookings = bookings;
@@ -90,6 +94,14 @@ public class DisputeService {
 
   /** Opens a dispute on a booking's invoice (ownership already checked by the caller). */
   public DisputeView open(long bookingId, User user, String role, String reason) {
+    return open(bookingId, user, role, reason, true);
+  }
+
+  /**
+   * Opens a payment dispute. {@code notify} is false when the caller (a dispute case) sends its own
+   * notifications, so participants and administrators are not alerted twice.
+   */
+  public DisputeView open(long bookingId, User user, String role, String reason, boolean notify) {
     if (reason == null || reason.strip().length() < 10 || reason.strip().length() > 500) {
       throw new ApiException(
           ErrorCode.VALIDATION_ERROR, Map.of("reason", "Mô tả vấn đề (10–500 ký tự)."));
@@ -141,6 +153,9 @@ public class DisputeService {
       held = hold(invoice, id, now);
     }
     audit.record(user.getId(), role, "DISPUTE_OPENED", "DISPUTE", id, reason, "stage=" + stage);
+    events.publishEvent(
+        new PaymentDisputeEvents.Opened(id, bookingId, user.getId(), role, stage, reason.strip()));
+    if (!notify) return get(id);
     notifications.admins(
         user.getId(),
         "payment-dispute:" + id,
@@ -246,6 +261,9 @@ public class DisputeService {
       }
     }
     audit.admin(adminId, "DISPUTE_RESOLVED", "DISPUTE", disputeId, note, "outcome=" + outcome);
+    events.publishEvent(
+        new PaymentDisputeEvents.Resolved(
+            disputeId, invoice.bookingId(), adminId, outcome.name(), note));
     String title = "Tranh chấp thanh toán đã được giải quyết";
     notifications.user(
         invoice.customerId(),

@@ -1,5 +1,6 @@
 import { WorkerRating } from '@/features/reviews/Reputation';
 import { ChatServiceLink } from '@/features/chat/ChatLinks';
+import { DisputeLink } from '@/features/disputes/DisputeLink';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -157,6 +158,7 @@ export function CustomerBookingPanel({
             </CardTitle>
             <div className="flex flex-wrap items-center gap-2">
               <ChatServiceLink requestId={booking.requestId} bookingId={booking.id} />
+              <DisputeLink side="customer" bookingId={booking.id} />
               <BookingStatusBadge status={booking.status} />
             </div>
           </CardHeader>

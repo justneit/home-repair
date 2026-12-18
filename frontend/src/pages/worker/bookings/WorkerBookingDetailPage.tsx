@@ -24,6 +24,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { getApiError } from '@/features/auth/lib/error-messages';
 import { ChatServiceLink } from '@/features/chat/ChatLinks';
+import { DisputeLink } from '@/features/disputes/DisputeLink';
 import { bookingKeys, workerBookingsApi } from '@/features/bookings/api/bookings-api';
 import { AdjustmentForm } from '@/features/bookings/components/AdjustmentForm';
 import { BookingActivity } from '@/features/bookings/components/BookingActivity';
@@ -322,6 +323,7 @@ function BookingDetail({
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <ChatServiceLink requestId={booking.request.id} bookingId={booking.id} />
+            <DisputeLink side="worker" bookingId={booking.id} />
             <BookingStatusBadge status={booking.status} />
           </div>
         }

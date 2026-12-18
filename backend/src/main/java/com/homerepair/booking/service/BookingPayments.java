@@ -55,6 +55,31 @@ public class BookingPayments {
         (b, now) -> b.resolveDispute(labor, material, inspectionOnly, note, actor, now));
   }
 
+  /** Administrative cancellation before execution (see {@code Booking#cancelByAdmin}). */
+  public Booking cancelByAdmin(Long bookingId, String reason, Actor actor) {
+    return workflow.change(
+        requestId(bookingId), bookingId, actor, (b, now) -> b.cancelByAdmin(reason, actor, now));
+  }
+
+  public Booking resumeAfterDispute(Long bookingId, String note, Actor actor) {
+    return workflow.change(
+        requestId(bookingId), bookingId, actor, (b, now) -> b.resumeAfterDispute(note, actor, now));
+  }
+
+  public Booking terminateAfterDispute(Long bookingId, String note, Actor actor) {
+    return workflow.change(
+        requestId(bookingId),
+        bookingId,
+        actor,
+        (b, now) -> b.terminateAfterDispute(note, actor, now));
+  }
+
+  /** Opens the booking dispute (service suspended) on behalf of a participant's case. */
+  public Booking openDispute(Long bookingId, String reason, Actor actor) {
+    return workflow.change(
+        requestId(bookingId), bookingId, actor, (b, now) -> b.openDispute(reason, actor, now));
+  }
+
   private Long requestId(Long bookingId) {
     return bookings
         .findById(bookingId)

@@ -53,12 +53,19 @@ export const BOOKING_ACTION_LABEL: Record<BookingAction, string> = {
   NO_SHOW_REPORTED: 'Báo vắng mặt',
   TERMINATED: 'Dừng dịch vụ',
   DISPUTE_OPENED: 'Mở khiếu nại',
+  PAYMENT_COMPLETED: 'Thanh toán hoàn tất',
+  DISPUTE_RESOLVED: 'Khiếu nại đã được giải quyết',
+  SETTLEMENT_REVISED: 'Điều chỉnh số tiền quyết toán',
+  PAYMENT_WAIVED: 'Miễn thanh toán',
+  ADMIN_CANCELLED: 'Quản trị viên hủy lịch hẹn',
+  SERVICE_RESUMED: 'Tiếp tục dịch vụ sau khiếu nại',
 };
 
 export const ACTOR_LABEL: Record<ActorRole, string> = {
   CUSTOMER: 'Khách hàng',
   WORKER: 'Thợ',
   SYSTEM: 'Hệ thống',
+  ADMIN: 'Quản trị viên',
 };
 
 export const CLOSURE_REASON_LABEL: Record<ClosureReason, string> = {
@@ -70,6 +77,7 @@ export const CLOSURE_REASON_LABEL: Record<ClosureReason, string> = {
   ADJUSTMENT_REJECTED: 'Không thống nhất giá điều chỉnh',
   CUSTOMER_DECLINED: 'Khách hàng không sửa sau kiểm tra',
   DISPUTE: 'Khiếu nại',
+  ADMIN_CANCELLED: 'Quản trị viên hủy lịch',
 };
 
 export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {

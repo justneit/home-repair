@@ -2,7 +2,6 @@ package com.homerepair.notification;
 
 import com.homerepair.booking.entity.Booking;
 import com.homerepair.booking.entity.BookingEvent;
-import com.homerepair.booking.enums.BookingAction;
 import com.homerepair.notification.NotificationService.Notice;
 import com.homerepair.quotation.entity.Quotation;
 import com.homerepair.servicerequest.entity.ServiceRequest;
@@ -102,35 +101,16 @@ public class BusinessNotifications {
           case DISPUTE_RESOLVED -> "Tranh chấp đã được giải quyết";
           case SETTLEMENT_REVISED -> "Số tiền thanh toán đã được điều chỉnh";
           case PAYMENT_WAIVED -> "Dịch vụ không cần thanh toán";
+          case ADMIN_CANCELLED -> "Quản trị viên đã hủy lịch dịch vụ";
+          case SERVICE_RESUMED -> "Dịch vụ được tiếp tục theo quyết định xử lý tranh chấp";
         };
     long actor = event.getActor() == null ? 0 : event.getActor().getId();
     bookingNotice(booking, actor, "event:" + event.getId(), title, event.getCreatedAt());
-    if (event.getAction() == BookingAction.DISPUTE_OPENED) {
-      notifyDisputeReviewers(booking.getId(), actor, event.getCreatedAt());
-    }
+    // Administrators are alerted by the dispute case created for the booking dispute.
   }
 
   public void serviceCompleted(Booking booking, long actor, Instant at) {
     bookingNotice(booking, actor, "completed", "Dịch vụ đã hoàn thành", at);
-  }
-
-  private void notifyDisputeReviewers(long booking, long actor, Instant at) {
-    var admins =
-        db.sql("SELECT id FROM users WHERE role = 'ADMIN' AND status = 'ACTIVE' ORDER BY id")
-            .query(Long.class)
-            .list();
-    for (long admin : admins) {
-      notifications.notify(
-          admin,
-          actor,
-          new Notice(
-              "dispute:" + booking,
-              "Có tranh chấp dịch vụ cần xử lý",
-              "/admin/chat-disputes/" + booking,
-              "/admin/chat-disputes",
-              null),
-          at);
-    }
   }
 
   private void bookingNotice(Booking booking, long actor, String event, String title, Instant at) {
@@ -152,6 +132,20 @@ public class BusinessNotifications {
             title,
             "/worker/bookings/" + booking.getId()),
         at);
+  }
+
+  /**
+   * Alerts every active administrator once per {@code key} (e.g. a new verification application or
+   * dispute). The actor is never notified of their own action.
+   */
+  public void admins(long actor, String key, String title, String destination, Instant at) {
+    var admins =
+        db.sql("SELECT id FROM users WHERE role = 'ADMIN' AND status = 'ACTIVE' ORDER BY id")
+            .query(Long.class)
+            .list();
+    for (long admin : admins) {
+      notifications.notify(admin, actor, new Notice(key, title, destination), at);
+    }
   }
 
   public void verification(long worker, long admin, long application, String decision, Instant at) {

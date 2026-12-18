@@ -32,7 +32,13 @@ export type BookingAction =
   | 'CANCELLED'
   | 'NO_SHOW_REPORTED'
   | 'TERMINATED'
-  | 'DISPUTE_OPENED';
+  | 'DISPUTE_OPENED'
+  | 'PAYMENT_COMPLETED'
+  | 'DISPUTE_RESOLVED'
+  | 'SETTLEMENT_REVISED'
+  | 'PAYMENT_WAIVED'
+  | 'ADMIN_CANCELLED'
+  | 'SERVICE_RESUMED';
 
 /** What the current user may do now; computed by the server. */
 export type BookingOperation =
@@ -55,7 +61,7 @@ export type BookingOperation =
   | 'CANCEL'
   | 'OPEN_DISPUTE';
 
-export type ActorRole = 'CUSTOMER' | 'WORKER' | 'SYSTEM';
+export type ActorRole = 'CUSTOMER' | 'WORKER' | 'SYSTEM' | 'ADMIN';
 export type ClosureReason =
   | 'CUSTOMER_CANCELLED'
   | 'WORKER_CANCELLED'
@@ -64,7 +70,8 @@ export type ClosureReason =
   | 'UNABLE_TO_REPAIR'
   | 'ADJUSTMENT_REJECTED'
   | 'CUSTOMER_DECLINED'
-  | 'DISPUTE';
+  | 'DISPUTE'
+  | 'ADMIN_CANCELLED';
 export type PaymentStatus = 'NOT_DUE' | 'PENDING' | 'NOT_REQUIRED' | 'PAID';
 export type AdjustmentStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN' | 'CANCELLED';
 export type RescheduleStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'WITHDRAWN' | 'CANCELLED';

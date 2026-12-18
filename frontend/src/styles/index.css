@@ -52,6 +52,9 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
 }
 
 :root {
@@ -98,6 +101,10 @@
   --info: #2563eb;
   --info-foreground: #ffffff;
   --info-strong: #1d4ed8;
+  /* Categorical chart series, fixed order (validated: lightness, chroma, CVD, contrast on card). */
+  --chart-1: #2f8a5f;
+  --chart-2: #2563eb;
+  --chart-3: #c2620c;
 }
 
 /* Not toggled anywhere yet; kept on-brand so a future dark mode starts from the same tokens. */
@@ -131,6 +138,9 @@
   --warning-strong: #fcd34d;
   --info: #60a5fa;
   --info-strong: #93c5fd;
+  --chart-1: #3fb27d;
+  --chart-2: #4f8ff0;
+  --chart-3: #d07f1a;
 }
 
 @layer base {

@@ -84,6 +84,10 @@ describe('LoginForm', () => {
       expect(
         await screen.findByRole('button', { name: 'Tài khoản của Nguyen Van A' }),
       ).toBeInTheDocument();
+    } else if (role === 'ADMIN') {
+      expect(
+        await screen.findByRole('heading', { name: 'Bảng điều khiển quản trị' }),
+      ).toBeInTheDocument();
     } else {
       expect(await screen.findByText('Xin chào, Nguyen Van A!')).toBeInTheDocument();
     }

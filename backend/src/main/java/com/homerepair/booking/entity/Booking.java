@@ -596,6 +596,59 @@ public class Booking {
     record(BookingAction.SETTLEMENT_REVISED, status, note, actor, now);
   }
 
+  /**
+   * An administrator cancels a booking that has not been carried out yet (before execution), for
+   * example after suspending an account. No fee is charged; the request can be reopened.
+   */
+  public void cancelByAdmin(String reason, Actor actor, Instant now) {
+    requireRole(actor, ActorRole.ADMIN);
+    if (!status.isBeforeExecution()) {
+      throw new ApiException(ErrorCode.BOOKING_STATUS_CONFLICT);
+    }
+    close(
+        BookingStatus.CANCELLED,
+        ClosureReason.ADMIN_CANCELLED,
+        BookingAction.ADMIN_CANCELLED,
+        reason,
+        actor,
+        now);
+  }
+
+  /**
+   * A dispute decision lets the worker continue or correct the service: the booking returns to the
+   * stage it was in when the dispute was opened (a submitted report must be submitted again).
+   */
+  public void resumeAfterDispute(String note, Actor actor, Instant now) {
+    requireRole(actor, ActorRole.ADMIN);
+    requireStatus(BookingStatus.DISPUTED);
+    BookingStatus before =
+        events.reversed().stream()
+            .filter(e -> e.getAction() == BookingAction.DISPUTE_OPENED)
+            .map(BookingEvent::getFromStatus)
+            .findFirst()
+            .orElse(BookingStatus.IN_PROGRESS);
+    BookingStatus target =
+        before == BookingStatus.ARRIVED ? BookingStatus.ARRIVED : BookingStatus.IN_PROGRESS;
+    closureReason = null;
+    closureNote = null;
+    closedBy = null;
+    closedByRole = null;
+    closedAt = null;
+    paymentStatus = PaymentStatus.NOT_DUE;
+    transition(target, BookingAction.SERVICE_RESUMED, note, actor, now);
+  }
+
+  /**
+   * A dispute decision approves ending the service without payment (legitimate cancellation after
+   * the worker was on site). Nothing is charged.
+   */
+  public void terminateAfterDispute(String note, Actor actor, Instant now) {
+    requireRole(actor, ActorRole.ADMIN);
+    requireStatus(BookingStatus.DISPUTED);
+    paymentStatus = PaymentStatus.NOT_REQUIRED;
+    transition(BookingStatus.TERMINATED, BookingAction.DISPUTE_RESOLVED, note, actor, now);
+  }
+
   /** An administrator resolves an open dispute by fixing the final payable amount. */
   public void resolveDispute(
       long labor, long material, boolean inspectionOnly, String note, Actor actor, Instant now) {
