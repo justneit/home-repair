@@ -62,6 +62,14 @@ darker than `border` so controls reach 3:1 contrast), `ring` (focus ring).
   base hue alone is for icons, borders and solid fills (`bg-destructive text-destructive-foreground`).
   Prefer the `Alert` and `Badge` variants over writing these by hand.
 - Don't put `text-muted-foreground` on `bg-muted`/`bg-secondary` (≈4.3:1); use `text-foreground`.
+- **Charts** — data series use `chart-1`, `chart-2`, `chart-3` in that fixed order:
+  - light: `#2F8A5F` / `#2563EB` / `#C2620C`;
+  - dark: `#3FB27D` / `#4F8FF0` / `#D07F1A`.
+  - Both sets were validated for lightness, chroma, colorblind separation and contrast on the card surface.
+  - Forest is too dark to be a series color.
+  - Text and values stay in text tokens.
+  - Every chart with two or more series has a legend, and every chart offers a table view.
+  - Status colors are not used as series colors.
 
 ### Verified contrast (WCAG 2.2)
 

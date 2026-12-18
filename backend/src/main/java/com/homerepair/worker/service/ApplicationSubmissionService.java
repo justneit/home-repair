@@ -2,6 +2,7 @@ package com.homerepair.worker.service;
 
 import com.homerepair.common.exception.ApiException;
 import com.homerepair.common.exception.ErrorCode;
+import com.homerepair.notification.BusinessNotifications;
 import com.homerepair.servicecategory.entity.ServiceCategory;
 import com.homerepair.servicecategory.service.ServiceCategoryService;
 import com.homerepair.storage.FileKind;
@@ -69,6 +70,7 @@ public class ApplicationSubmissionService {
   private final WorkerVerificationApplicationRepository applicationRepository;
   private final WorkerVerificationEventRepository eventRepository;
   private final Clock clock;
+  private final BusinessNotifications notifications;
 
   public ApplicationSubmissionService(
       ServiceCategoryService categoryService,
@@ -76,7 +78,9 @@ public class ApplicationSubmissionService {
       FileStorageService storage,
       WorkerVerificationApplicationRepository applicationRepository,
       WorkerVerificationEventRepository eventRepository,
-      Clock clock) {
+      Clock clock,
+      BusinessNotifications notifications) {
+    this.notifications = notifications;
     this.categoryService = categoryService;
     this.fileValidator = fileValidator;
     this.storage = storage;
@@ -212,6 +216,12 @@ public class ApplicationSubmissionService {
             null,
             worker,
             now));
+    notifications.admins(
+        worker.getId(),
+        "verification-submitted:" + application.getId(),
+        "Có hồ sơ xác minh thợ mới cần duyệt",
+        "/admin/worker-verifications/" + application.getId(),
+        now);
     return application;
   }
 

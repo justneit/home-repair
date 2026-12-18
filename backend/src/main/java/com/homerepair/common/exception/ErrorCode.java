@@ -77,6 +77,14 @@ public enum ErrorCode {
       HttpStatus.SERVICE_UNAVAILABLE, "The payment provider is currently not available"),
   WORKER_UNAVAILABLE(
       HttpStatus.FORBIDDEN, "Turn on availability to discover jobs and send quotations"),
+  ACCOUNT_STATUS_CONFLICT(
+      HttpStatus.CONFLICT, "The action is not allowed in the current account status"),
+  DISPUTE_STATUS_CONFLICT(
+      HttpStatus.CONFLICT, "The case was changed or does not allow this action; reload it"),
+  DISPUTE_ALREADY_OPEN(
+      HttpStatus.CONFLICT, "An active case for this booking and issue already exists"),
+  SETTINGS_CONFLICT(
+      HttpStatus.CONFLICT, "The setting was changed by another administrator; reload it"),
   SERVICE_CATEGORY_NAME_EXISTS(HttpStatus.CONFLICT, "Service category name already exists"),
   CHAT_CLOSED(HttpStatus.CONFLICT, "Cuộc trò chuyện đã đóng."),
   CHAT_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Bạn gửi quá nhanh. Vui lòng thử lại sau."),

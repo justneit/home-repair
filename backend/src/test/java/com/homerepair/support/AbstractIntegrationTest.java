@@ -41,6 +41,7 @@ public abstract class AbstractIntegrationTest {
   @Autowired protected MockMvcTester mvc;
   @Autowired protected JdbcTemplate jdbc;
   @Autowired protected CapturingEmailSender emailSender;
+  @Autowired protected com.homerepair.settings.SystemSettings systemSettings;
 
   /** Verification tokens obtained in this test, reused because failed registrations return them. */
   private final Map<String, String> verificationTokens = new HashMap<>();
@@ -52,6 +53,16 @@ public abstract class AbstractIntegrationTest {
         .as("integration tests must only run against a *_test database")
         .endsWith("_test");
     jdbc.update("DELETE FROM in_app_notifications");
+    // Administration tables (Phase 12), children first.
+    for (String table :
+        java.util.List.of(
+            "dispute_case_attachments",
+            "dispute_case_entries",
+            "user_account_actions",
+            "dispute_cases",
+            "admin_audit_logs",
+            "system_setting_changes",
+            "system_settings")) jdbc.update("DELETE FROM " + table);
     for (String table :
         java.util.List.of("review_reports", "review_events", "review_photos", "booking_reviews"))
       jdbc.update("DELETE FROM " + table);
@@ -109,6 +120,7 @@ public abstract class AbstractIntegrationTest {
     // Seeded categories (migration) stay; categories created by tests are removed.
     jdbc.update("DELETE FROM service_categories WHERE name LIKE 'Test %'");
     jdbc.update("UPDATE service_categories SET active = TRUE");
+    systemSettings.clearCache();
     emailSender.reset();
   }
 

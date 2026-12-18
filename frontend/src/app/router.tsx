@@ -15,6 +15,20 @@ import {
   AdminChatDisputeDetailPage,
 } from '@/pages/admin/AdminChatDisputesPage';
 import { AdminHomePage } from '@/pages/admin/AdminHomePage';
+import { AdminAuditLogsPage } from '@/pages/admin/AdminAuditLogsPage';
+import { AdminReportsPage } from '@/pages/admin/AdminReportsPage';
+import { AdminSettingsPage } from '@/pages/admin/AdminSettingsPage';
+import { AdminDisputeDetailPage } from '@/pages/admin/disputes/AdminDisputeDetailPage';
+import { AdminDisputesPage } from '@/pages/admin/disputes/AdminDisputesPage';
+import { AdminBookingDetailPage } from '@/pages/admin/operations/AdminBookingDetailPage';
+import { AdminBookingsPage } from '@/pages/admin/operations/AdminBookingsPage';
+import { AdminServiceRequestDetailPage } from '@/pages/admin/operations/AdminServiceRequestDetailPage';
+import { AdminServiceRequestsPage } from '@/pages/admin/operations/AdminServiceRequestsPage';
+import { AdminUserDetailPage } from '@/pages/admin/users/AdminUserDetailPage';
+import { AdminUsersPage } from '@/pages/admin/users/AdminUsersPage';
+import { DisputeDetailPage } from '@/pages/disputes/DisputeDetailPage';
+import { DisputesPage } from '@/pages/disputes/DisputesPage';
+import { OpenDisputePage } from '@/pages/disputes/OpenDisputePage';
 import { AdminFinancePage } from '@/pages/admin/finance/AdminFinancePage';
 import { AdminServiceCategoriesPage } from '@/pages/admin/AdminServiceCategoriesPage';
 import { AdminWorkerVerificationDetailPage } from '@/pages/admin/AdminWorkerVerificationDetailPage';
@@ -61,6 +75,7 @@ const customerAccountPages: Record<string, React.ReactNode> = {
   [CUSTOMER_PAGES.addresses.to]: <CustomerAddressesPage />,
   [CUSTOMER_PAGES.reviews.to]: <ReviewsPage scope="customer" />,
   [CUSTOMER_PAGES.payments.to]: <CustomerPaymentsPage />,
+  [CUSTOMER_PAGES.disputes.to]: <DisputesPage side="customer" />,
   [CUSTOMER_PAGES.settings.to]: <CustomerSettingsPage />,
 };
 
@@ -112,10 +127,14 @@ export const routes: RouteObject[] = [
         element: <CustomerAccountLayout />,
         children: Object.values(CUSTOMER_PAGES)
           .filter((page) => page !== CUSTOMER_PAGES.requests)
-          .map(({ to, label }) => ({
+          .map(({ to, label }): RouteObject => ({
             path: to,
             element: customerAccountPages[to] ?? <CustomerAccountPage title={label} />,
-          })),
+          }))
+          .concat([
+            { path: '/customer/disputes/new', element: <OpenDisputePage side="customer" /> },
+            { path: '/customer/disputes/:id', element: <DisputeDetailPage side="customer" /> },
+          ]),
       },
       {
         element: <PublicLayout />,
@@ -152,6 +171,9 @@ export const routes: RouteObject[] = [
               { path: '/worker/quotations/:id', element: <WorkerQuotationDetailPage /> },
               { path: '/worker/bookings', element: <WorkerBookingsPage /> },
               { path: '/worker/bookings/:id', element: <WorkerBookingDetailPage /> },
+              { path: '/worker/disputes', element: <DisputesPage side="worker" /> },
+              { path: '/worker/disputes/new', element: <OpenDisputePage side="worker" /> },
+              { path: '/worker/disputes/:id', element: <DisputeDetailPage side="worker" /> },
             ],
           },
         ],
@@ -178,6 +200,17 @@ export const routes: RouteObject[] = [
           { path: '/admin/finance', element: <AdminFinancePage /> },
           { path: '/admin/finance/:section', element: <AdminFinancePage /> },
           { path: '/admin/finance/:section/:id', element: <AdminFinancePage /> },
+          { path: '/admin/users', element: <AdminUsersPage /> },
+          { path: '/admin/users/:id', element: <AdminUserDetailPage /> },
+          { path: '/admin/service-requests', element: <AdminServiceRequestsPage /> },
+          { path: '/admin/service-requests/:id', element: <AdminServiceRequestDetailPage /> },
+          { path: '/admin/bookings', element: <AdminBookingsPage /> },
+          { path: '/admin/bookings/:id', element: <AdminBookingDetailPage /> },
+          { path: '/admin/disputes', element: <AdminDisputesPage /> },
+          { path: '/admin/disputes/:id', element: <AdminDisputeDetailPage /> },
+          { path: '/admin/reports', element: <AdminReportsPage /> },
+          { path: '/admin/settings', element: <AdminSettingsPage /> },
+          { path: '/admin/audit-logs', element: <AdminAuditLogsPage /> },
         ],
       },
     ],

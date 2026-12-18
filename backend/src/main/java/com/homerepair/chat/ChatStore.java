@@ -188,7 +188,9 @@ class ChatStore {
               AND NOT EXISTS (SELECT 1 FROM bookings b LEFT JOIN chat_dispute_resolutions d
                 ON d.booking_id = b.id WHERE b.id = chat.booking_id
                 AND ((b.status = 'DISPUTED' AND d.booking_id IS NULL)
-                  OR EXISTS (SELECT 1 FROM payment_disputes pd WHERE pd.booking_id = b.id AND pd.status = 'OPEN')))
+                  OR EXISTS (SELECT 1 FROM payment_disputes pd WHERE pd.booking_id = b.id AND pd.status = 'OPEN')
+                  OR EXISTS (SELECT 1 FROM dispute_cases dc WHERE dc.booking_id = b.id
+                    AND dc.status IN ('OPEN','UNDER_REVIEW','AWAITING_EVIDENCE'))))
             ORDER BY round_id LIMIT 200
             """)
         .param("cutoff", DatabaseUtc.write(cutoff))
@@ -204,7 +206,9 @@ class ChatStore {
                 AND NOT EXISTS (SELECT 1 FROM bookings b LEFT JOIN chat_dispute_resolutions d
                   ON d.booking_id = b.id WHERE b.id = chat.booking_id
                   AND ((b.status = 'DISPUTED' AND d.booking_id IS NULL)
-                    OR EXISTS (SELECT 1 FROM payment_disputes pd WHERE pd.booking_id = b.id AND pd.status = 'OPEN')))
+                    OR EXISTS (SELECT 1 FROM payment_disputes pd WHERE pd.booking_id = b.id AND pd.status = 'OPEN')
+                  OR EXISTS (SELECT 1 FROM dispute_cases dc WHERE dc.booking_id = b.id
+                    AND dc.status IN ('OPEN','UNDER_REVIEW','AWAITING_EVIDENCE'))))
                 """)
             .param("quote", round.quotationId())
             .param("cutoff", DatabaseUtc.write(cutoff))
@@ -220,7 +224,9 @@ class ChatStore {
             LEFT JOIN chat_dispute_resolutions d ON d.booking_id = b.id
             WHERE b.service_request_id = ? AND w.user_id = ?
             AND ((b.status = 'DISPUTED' AND d.booking_id IS NULL)
-              OR EXISTS (SELECT 1 FROM payment_disputes pd WHERE pd.booking_id = b.id AND pd.status = 'OPEN'))
+              OR EXISTS (SELECT 1 FROM payment_disputes pd WHERE pd.booking_id = b.id AND pd.status = 'OPEN')
+                  OR EXISTS (SELECT 1 FROM dispute_cases dc WHERE dc.booking_id = b.id
+                    AND dc.status IN ('OPEN','UNDER_REVIEW','AWAITING_EVIDENCE')))
             ORDER BY b.id
             """)
         .params(c.requestId(), c.workerId())

@@ -39,7 +39,7 @@ public enum BookingStatus {
           COMPLETED, EnumSet.noneOf(BookingStatus.class),
           CANCELLED, EnumSet.noneOf(BookingStatus.class),
           TERMINATED, EnumSet.noneOf(BookingStatus.class),
-          DISPUTED, EnumSet.of(AWAITING_PAYMENT, COMPLETED));
+          DISPUTED, EnumSet.of(AWAITING_PAYMENT, COMPLETED, ARRIVED, IN_PROGRESS, TERMINATED));
 
   /** Statuses in which the worker's time is reserved; new appointments may not overlap them. */
   public static final Set<BookingStatus> BLOCKING_SCHEDULE =

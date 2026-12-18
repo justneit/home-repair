@@ -1,5 +1,6 @@
 package com.homerepair.finance.support;
 
+import com.homerepair.audit.AdminAudit;
 import com.homerepair.common.persistence.DatabaseUtc;
 import java.time.Clock;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -7,16 +8,21 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Append-only audit trail of financial actions (admin actions always carry a reason). */
+/**
+ * Append-only audit trail of financial actions (admin actions always carry a reason). Admin actions
+ * are also copied to the central administrative audit log.
+ */
 @Component
 public class FinanceAudit {
 
   private final JdbcClient db;
   private final Clock clock;
+  private final AdminAudit central;
 
-  public FinanceAudit(JdbcClient db, Clock clock) {
+  public FinanceAudit(JdbcClient db, Clock clock, AdminAudit central) {
     this.db = db;
     this.clock = clock;
+    this.central = central;
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
@@ -28,6 +34,20 @@ public class FinanceAudit {
       String reason,
       String details) {
     record(adminId, "ADMIN", action, targetType, targetId, reason, details);
+    central.record(
+        new AdminAudit.Entry(
+            adminId,
+            action,
+            action.equals("POLICY_CHANGED")
+                ? AdminAudit.Category.POLICY
+                : AdminAudit.Category.FINANCE,
+            targetType,
+            targetId,
+            reason,
+            null,
+            details,
+            "SUCCESS"),
+        "FINANCE_AUDIT");
   }
 
   @Transactional(propagation = Propagation.MANDATORY)

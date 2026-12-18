@@ -1,5 +1,6 @@
 package com.homerepair.chat;
 
+import com.homerepair.audit.AdminAudit;
 import com.homerepair.common.exception.ApiException;
 import com.homerepair.common.exception.ErrorCode;
 import com.homerepair.common.persistence.DatabaseUtc;
@@ -26,6 +27,7 @@ class ChatDisputeService {
   private final RealtimeIdentity identity;
   private final NotificationService notifications;
   private final Clock clock;
+  private final AdminAudit adminAudit;
 
   ChatDisputeService(
       ChatStore store,
@@ -33,7 +35,9 @@ class ChatDisputeService {
       ChatService chat,
       RealtimeIdentity identity,
       NotificationService notifications,
-      Clock clock) {
+      Clock clock,
+      AdminAudit adminAudit) {
+    this.adminAudit = adminAudit;
     this.store = store;
     this.db = db;
     this.chat = chat;
@@ -65,7 +69,9 @@ class ChatDisputeService {
                 JOIN chat_conversations c ON c.quotation_id = b.quotation_id
                 LEFT JOIN chat_dispute_resolutions d ON d.booking_id = b.id
                 WHERE ((b.status = 'DISPUTED' AND d.booking_id IS NULL)
-                  OR EXISTS (SELECT 1 FROM payment_disputes pd WHERE pd.booking_id = b.id AND pd.status = 'OPEN'))
+                  OR EXISTS (SELECT 1 FROM payment_disputes pd WHERE pd.booking_id = b.id AND pd.status = 'OPEN')
+                  OR EXISTS (SELECT 1 FROM dispute_cases dc WHERE dc.booking_id = b.id
+                    AND dc.status IN ('OPEN','UNDER_REVIEW','AWAITING_EVIDENCE')))
                 AND c.purged_at IS NULL
                 AND (? = 0 OR b.id < ?) ORDER BY b.id DESC LIMIT 31
                 """)
@@ -124,7 +130,9 @@ class ChatDisputeService {
                 """
                 SELECT c.id FROM chat_conversations c JOIN bookings b ON b.quotation_id = c.quotation_id
                 WHERE b.id = ? AND (b.status = 'DISPUTED'
-                  OR EXISTS (SELECT 1 FROM payment_disputes pd WHERE pd.booking_id = b.id AND pd.status = 'OPEN'))
+                  OR EXISTS (SELECT 1 FROM payment_disputes pd WHERE pd.booking_id = b.id AND pd.status = 'OPEN')
+                  OR EXISTS (SELECT 1 FROM dispute_cases dc WHERE dc.booking_id = b.id
+                    AND dc.status IN ('OPEN','UNDER_REVIEW','AWAITING_EVIDENCE')))
                 """)
             .param(booking)
             .query(Long.class)
@@ -151,5 +159,14 @@ class ChatDisputeService {
             """)
         .params(id, admin, booking, operation, DatabaseUtc.write(clock.instant()))
         .update();
+    adminAudit.record(
+        AdminAudit.Entry.of(
+                admin,
+                "DISPUTE_EVIDENCE_" + operation,
+                AdminAudit.Category.EVIDENCE,
+                "BOOKING",
+                booking)
+            .change(null, "conversation=" + id),
+        "CHAT_DISPUTE_ACCESS");
   }
 }

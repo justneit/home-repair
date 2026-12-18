@@ -5,6 +5,7 @@ export const CUSTOMER_PAGES = {
   bookings: { to: '/customer/bookings', label: 'Lịch hẹn' },
   reviews: { to: '/customer/reviews', label: 'Đánh giá của tôi' },
   payments: { to: '/customer/payments', label: 'Thanh toán' },
+  disputes: { to: '/customer/disputes', label: 'Khiếu nại' },
   messages: { to: '/customer/messages', label: 'Tin nhắn' },
   notifications: { to: '/customer/notifications', label: 'Thông báo' },
   settings: { to: '/customer/settings', label: 'Cài đặt tài khoản' },
@@ -16,6 +17,7 @@ export const ACCOUNT_MENU = [
   CUSTOMER_PAGES.requests,
   CUSTOMER_PAGES.bookings,
   CUSTOMER_PAGES.payments,
+  CUSTOMER_PAGES.disputes,
   CUSTOMER_PAGES.reviews,
   CUSTOMER_PAGES.settings,
 ];

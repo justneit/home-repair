@@ -34,7 +34,6 @@ public class ChatService {
 
   static final String STORAGE_AREA = "chat-images";
   private static final int PAGE_SIZE = 40;
-  private static final int SEND_LIMIT = 25;
 
   private final ChatStore store;
   private final JdbcClient db;
@@ -297,7 +296,8 @@ public class ChatService {
             .params(user, DatabaseUtc.write(now.minusSeconds(60)))
             .query(Long.class)
             .single();
-    if (count >= SEND_LIMIT) throw new ApiException(ErrorCode.CHAT_RATE_LIMITED);
+    if (count >= retention.sendLimitPerMinute())
+      throw new ApiException(ErrorCode.CHAT_RATE_LIMITED);
   }
 
   private ConversationView view(Conversation c, AuthenticatedUser user, Instant now) {

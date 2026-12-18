@@ -1,5 +1,6 @@
 package com.homerepair.servicecategory.service;
 
+import com.homerepair.audit.AdminAudit;
 import com.homerepair.common.exception.ApiException;
 import com.homerepair.common.exception.ErrorCode;
 import com.homerepair.servicecategory.dto.ServiceCategoryRequest;
@@ -19,9 +20,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class ServiceCategoryService {
 
   private final ServiceCategoryRepository repository;
+  private final AdminAudit audit;
 
-  public ServiceCategoryService(ServiceCategoryRepository repository) {
+  public ServiceCategoryService(ServiceCategoryRepository repository, AdminAudit audit) {
     this.repository = repository;
+    this.audit = audit;
   }
 
   @Transactional(readOnly = true)
@@ -40,25 +43,64 @@ public class ServiceCategoryService {
 
   @Transactional
   public ServiceCategoryResponse create(ServiceCategoryRequest request) {
+    return create(request, null);
+  }
+
+  /** Creates a category; {@code adminId} (if present) is written to the audit log. */
+  @Transactional
+  public ServiceCategoryResponse create(ServiceCategoryRequest request, Long adminId) {
     ensureNameAvailable(request.name(), null);
     ServiceCategory category =
         ServiceCategory.create(request.name(), request.description(), request.displayOrder());
-    return ServiceCategoryResponse.from(saveAndFlush(category));
+    var saved = ServiceCategoryResponse.from(saveAndFlush(category));
+    audit(adminId, "SERVICE_CATEGORY_CREATED", saved.id(), null, describe(saved));
+    return saved;
   }
 
   @Transactional
   public ServiceCategoryResponse update(Long id, ServiceCategoryRequest request) {
+    return update(id, request, null);
+  }
+
+  @Transactional
+  public ServiceCategoryResponse update(Long id, ServiceCategoryRequest request, Long adminId) {
     ServiceCategory category = get(id);
+    String before = describe(ServiceCategoryResponse.from(category));
     ensureNameAvailable(request.name(), id);
     category.update(request.name(), request.description(), request.displayOrder());
-    return ServiceCategoryResponse.from(saveAndFlush(category));
+    var saved = ServiceCategoryResponse.from(saveAndFlush(category));
+    audit(adminId, "SERVICE_CATEGORY_UPDATED", id, before, describe(saved));
+    return saved;
   }
 
   @Transactional
   public ServiceCategoryResponse setActive(Long id, boolean active) {
+    return setActive(id, active, null);
+  }
+
+  @Transactional
+  public ServiceCategoryResponse setActive(Long id, boolean active, Long adminId) {
     ServiceCategory category = get(id);
+    boolean before = category.isActive();
     category.setActive(active);
+    audit(
+        adminId,
+        active ? "SERVICE_CATEGORY_ACTIVATED" : "SERVICE_CATEGORY_DEACTIVATED",
+        id,
+        "active=" + before,
+        "active=" + active);
     return ServiceCategoryResponse.from(category);
+  }
+
+  private void audit(Long adminId, String action, Long id, String before, String after) {
+    if (adminId == null) return;
+    audit.record(
+        AdminAudit.Entry.of(adminId, action, AdminAudit.Category.CATEGORY, "SERVICE_CATEGORY", id)
+            .change(before, after));
+  }
+
+  private static String describe(ServiceCategoryResponse c) {
+    return "name=%s, order=%d, active=%s".formatted(c.name(), c.displayOrder(), c.active());
   }
 
   /**

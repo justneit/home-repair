@@ -15,6 +15,8 @@ transaction chat and in-app notifications (see [API and retention policy](docs/c
 Payments (VNPay Sandbox or cash), worker wallets, commission, settlement and simulated withdrawals are
 described in [docs/finance.md](docs/finance.md).
 See [reviews and worker reputation](docs/reviews.md) for eligibility, statistics, responses and moderation.
+See [administration](docs/admin.md) for the admin dashboard, user and booking management, disputes,
+reports, system settings and the audit log.
 Customers can save map pins and workers can navigate to confirmed destinations in Homivo.
 See [maps and live navigation](docs/maps-and-navigation.md) for provider setup and limitations.
 

@@ -2,6 +2,7 @@ package com.homerepair.review;
 
 import static com.homerepair.common.persistence.DatabaseUtc.*;
 
+import com.homerepair.audit.AdminAudit;
 import com.homerepair.common.exception.*;
 import com.homerepair.notification.NotificationService;
 import com.homerepair.notification.NotificationService.Notice;
@@ -24,6 +25,7 @@ class ReviewCommands {
   private final NotificationService notices;
   private final UploadedFileValidator validator;
   private final Clock clock;
+  private final AdminAudit audit;
 
   private static final Set<String> TAGS =
       Set.of(
@@ -236,6 +238,32 @@ class ReviewCommands {
         .params(id, actor, report.target.name(), reason, write(clock.instant()))
         .update();
     event(id, actor, "REPORT", report.target, reason);
+    // One alert per reported item until it is decided; repeated reports do not alert again.
+    long open =
+        db.sql("SELECT COUNT(*) FROM review_reports WHERE review_id=? AND active_target=?")
+            .params(id, report.target.name())
+            .query(Long.class)
+            .single();
+    if (open == 1) {
+      var admins =
+          db.sql("SELECT id FROM users WHERE role='ADMIN' AND status='ACTIVE' ORDER BY id")
+              .query(Long.class)
+              .list();
+      long round =
+          db.sql("SELECT COUNT(*) FROM review_events WHERE review_id=? AND action='REPORT'")
+              .param(id)
+              .query(Long.class)
+              .single();
+      for (long admin : admins)
+        notices.notify(
+            admin,
+            actor,
+            new Notice(
+                "review-report:" + id + ":" + report.target + ":" + round,
+                "Có " + (response ? "phản hồi" : "đánh giá") + " bị báo cáo cần kiểm duyệt",
+                "/admin/reviews"),
+            clock.instant());
+    }
   }
 
   void moderate(long admin, long id, Moderation command) {
@@ -254,6 +282,24 @@ class ReviewCommands {
           .update();
     }
     long audit = event(id, admin, command.decision.name(), command.target, reason);
+    this.audit.record(
+        AdminAudit.Entry.of(
+                admin,
+                "REVIEW_" + command.decision.name(),
+                AdminAudit.Category.REVIEW,
+                "REVIEW",
+                id)
+            .reason(reason)
+            .change(
+                "target="
+                    + command.target
+                    + ", hidden="
+                    + (response ? row.responseHidden : row.hidden),
+                "target="
+                    + command.target
+                    + ", hidden="
+                    + (dismiss ? (response ? row.responseHidden : row.hidden) : hide))
+            .outcome(command.decision.name()));
     var reporters =
         db.sql("SELECT reporter_id FROM review_reports WHERE review_id=? AND active_target=?")
             .params(id, command.target.name())

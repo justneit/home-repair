@@ -8,6 +8,7 @@ import {
   UserRound,
   Wallet,
   Star,
+  Gavel,
 } from 'lucide-react';
 
 export const WORKER_NAV = [
@@ -17,6 +18,7 @@ export const WORKER_NAV = [
   { to: '/worker/quotations', label: 'Báo giá của tôi', icon: FileText, approvedOnly: true },
   { to: '/worker/bookings', label: 'Lịch hẹn', icon: CalendarDays, approvedOnly: true },
   { to: '/worker/wallet', label: 'Ví & thu nhập', icon: Wallet, approvedOnly: true },
+  { to: '/worker/disputes', label: 'Khiếu nại', icon: Gavel, approvedOnly: true },
   { to: '/worker/profile', label: 'Hồ sơ của tôi', icon: UserRound },
   { to: '/worker/verification', label: 'Xác minh', icon: ShieldCheck },
   { to: '/worker/settings', label: 'Cài đặt', icon: Settings },

@@ -875,6 +875,15 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
     assertThat(get(dispute + "/messages/" + message + "/image", admin)).hasStatusOk();
     assertThat(put(dispute + "/resolution", admin, "{\"note\":\"Đã ghi nhận kết quả xử lý.\"}"))
         .hasStatus(HttpStatus.NO_CONTENT);
+    // The worker's dispute opened a dispute case: its evidence stays on hold while it is active.
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM dispute_cases WHERE booking_id = ? AND status = 'OPEN'",
+                Integer.class,
+                booking))
+        .isOne();
+    assertThat(get(dispute + "/messages", admin)).hasStatusOk();
+    jdbc.update("UPDATE dispute_cases SET status = 'CLOSED' WHERE booking_id = ?", booking);
     assertThat(get(dispute + "/messages", admin)).hasStatus(HttpStatus.NOT_FOUND);
     cleanup.cleanup();
     assertThat(
@@ -884,7 +893,7 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
     assertThat(
             jdbc.queryForList(
                 "SELECT operation FROM chat_dispute_access ORDER BY id", String.class))
-        .containsExactly("HISTORY", "IMAGE", "RESOLVE");
+        .containsExactly("HISTORY", "IMAGE", "RESOLVE", "HISTORY");
     assertThat(get(WORKER_BOOKINGS + "/" + booking, worker)).hasStatusOk();
   }
 

@@ -71,6 +71,10 @@ Các đường dẫn bên dưới có tiền tố `/api/v1`. API sử dụng JWT
 | `GET /admin/chat/disputes/{booking}/messages/{message}/image` | Mở ảnh bằng chứng, có ghi nhật ký. |
 | `PUT /admin/chat/disputes/{booking}/resolution` | Ghi nhận kết quả xử lý, nhận JSON `{"note":"…"}`, tối đa 500 ký tự. |
 
+Khi có hồ sơ khiếu nại đang mở (`dispute_cases`), cuộc trò chuyện được giữ lại, không bị xóa theo
+thời hạn lưu trữ, và quản trị viên được xem như bằng chứng (có ghi nhật ký). Các thời hạn chat có
+thể chỉnh trong **Quản trị › Cài đặt hệ thống**; xem [docs/admin.md](admin.md).
+
 Chat trả `404` nếu người gọi không phải thành viên hoặc lịch sử đã hết thời hạn xem. Cuộc trò
 chuyện chỉ xem trả `409 CHAT_CLOSED` khi gửi tin mới. Quá giới hạn gửi trả `429 CHAT_RATE_LIMITED`.
 Trang Swagger trong dev mô tả các API HTTP.

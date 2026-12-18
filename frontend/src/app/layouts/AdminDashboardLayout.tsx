@@ -1,10 +1,11 @@
-import { Outlet } from 'react-router';
+import { Outlet, useLocation } from 'react-router';
 import { AppShell } from '@/features/auth/components/AppShell';
-import { ADMIN_NAV } from '@/pages/admin/admin-nav';
+import { AdminSidebar } from './AdminSidebar';
 
 export function AdminDashboardLayout() {
+  const { pathname } = useLocation();
   return (
-    <AppShell nav={ADMIN_NAV} homePath="/admin">
+    <AppShell sidebar={<AdminSidebar key={pathname} />}>
       <Outlet />
     </AppShell>
   );

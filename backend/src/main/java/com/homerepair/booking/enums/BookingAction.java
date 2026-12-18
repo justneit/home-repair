@@ -28,5 +28,9 @@ public enum BookingAction {
   /** The final amount was changed by a payment dispute resolution. */
   SETTLEMENT_REVISED,
   /** Nothing is payable after a dispute resolution; no payment transaction is created. */
-  PAYMENT_WAIVED
+  PAYMENT_WAIVED,
+  /** An administrator cancelled the booking before execution, with a reason. */
+  ADMIN_CANCELLED,
+  /** A dispute decision lets the worker continue or correct the service. */
+  SERVICE_RESUMED
 }
