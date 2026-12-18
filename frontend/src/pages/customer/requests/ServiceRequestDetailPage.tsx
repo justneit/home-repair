@@ -1,3 +1,4 @@
+import { BookingReview } from '@/features/reviews/Reviews';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ban, Info, Pencil, RotateCcw, UserCheck } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
@@ -126,6 +127,9 @@ export function ServiceRequestDetailPage() {
             {current ? (
               <>
                 <CustomerBookingPanel booking={current} onMessage={setMessage} />
+                {current.status === 'COMPLETED' && (
+                  <BookingReview key={current.id} booking={current.id} />
+                )}
                 <div className="grid gap-4">
                   <Collapsible title="Báo giá và so sánh thợ">
                     <CustomerQuotations request={request} onAccepted={setMessage} />

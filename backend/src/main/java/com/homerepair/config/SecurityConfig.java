@@ -125,6 +125,10 @@ public class SecurityConfig {
                 .permitAll()
                 .requestMatchers(
                     HttpMethod.GET,
+                    "/api/v1/workers",
+                    "/api/v1/workers/{id}/reviews",
+                    "/api/v1/workers/{id}/reputation",
+                    "/api/v1/workers/{id}/reviews/photos/{photo}",
                     "/api/v1/workers/{id}",
                     "/api/v1/workers/{id}/photo",
                     "/api/v1/workers/{id}/portfolio/{itemId}/photo")

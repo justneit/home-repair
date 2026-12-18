@@ -49,6 +49,7 @@ public enum ErrorCode {
       HttpStatus.CONFLICT, "The quotation was changed by the worker; review it again"),
   QUOTATION_WORKER_INELIGIBLE(
       HttpStatus.CONFLICT, "The worker of this quotation can currently not take the job"),
+  REVIEW_CONFLICT(HttpStatus.CONFLICT, "Đánh giá đã thay đổi hoặc không còn đủ điều kiện."),
   BOOKING_STATUS_CONFLICT(
       HttpStatus.CONFLICT, "The action is not allowed in the current booking status"),
   BOOKING_SCHEDULE_CONFLICT(

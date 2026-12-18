@@ -7,10 +7,12 @@ import {
   ShieldCheck,
   UserRound,
   Wallet,
+  Star,
 } from 'lucide-react';
 
 export const WORKER_NAV = [
   { to: '/worker', label: 'Tổng quan', end: true, icon: LayoutGrid, approvedOnly: true },
+  { to: '/worker/reviews', label: 'Đánh giá', icon: Star, approvedOnly: true },
   { to: '/worker/jobs', label: 'Tìm việc', icon: Search, approvedOnly: true },
   { to: '/worker/quotations', label: 'Báo giá của tôi', icon: FileText, approvedOnly: true },
   { to: '/worker/bookings', label: 'Lịch hẹn', icon: CalendarDays, approvedOnly: true },

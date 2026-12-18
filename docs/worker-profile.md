@@ -63,7 +63,7 @@ profile. Successful password changes invalidate the worker's existing access and
 
 `id` is the worker profile ID. All three endpoints return `404` for unpublished profiles. An active
 approved worker remains publicly viewable in either availability state. Portfolio items are
-worker-submitted work samples. The API supplies no ratings, job totals or reviews.
+worker-submitted work samples. The public page loads [ratings, completed jobs and reviews](reviews.md) separately.
 
 ## Future job discovery
 

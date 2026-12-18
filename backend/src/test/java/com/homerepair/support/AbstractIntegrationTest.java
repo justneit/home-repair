@@ -52,6 +52,9 @@ public abstract class AbstractIntegrationTest {
         .as("integration tests must only run against a *_test database")
         .endsWith("_test");
     jdbc.update("DELETE FROM in_app_notifications");
+    for (String table :
+        java.util.List.of("review_reports", "review_events", "review_photos", "booking_reviews"))
+      jdbc.update("DELETE FROM " + table);
     // Finance tables, children first. The seeded default policy (no creator) stays.
     for (String table :
         new String[] {

@@ -1,3 +1,4 @@
+import { Reviews } from '@/features/reviews/Reviews';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, BriefcaseBusiness, Images, MapPin } from 'lucide-react';
 import { Link, useParams } from 'react-router';
@@ -143,6 +144,7 @@ export function PublicWorkerProfilePage() {
               )}
             </CardContent>
           </Card>
+          <Reviews scope="public" profile={id} />
         </>
       ) : (
         <>

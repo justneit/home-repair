@@ -1,3 +1,6 @@
+import { ReviewsPage } from '@/pages/ReviewsPage';
+import { WorkerDirectory } from '@/features/reviews/Reputation';
+import { PageHeader } from '@/components/PageHeader';
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { AdminDashboardLayout } from '@/app/layouts/AdminDashboardLayout';
 import { CustomerAccountLayout } from '@/app/layouts/CustomerAccountLayout';
@@ -56,6 +59,7 @@ const customerAccountPages: Record<string, React.ReactNode> = {
   [CUSTOMER_PAGES.notifications.to]: <NotificationsPage />,
   [CUSTOMER_PAGES.profile.to]: <CustomerProfilePage />,
   [CUSTOMER_PAGES.addresses.to]: <CustomerAddressesPage />,
+  [CUSTOMER_PAGES.reviews.to]: <ReviewsPage scope="customer" />,
   [CUSTOMER_PAGES.payments.to]: <CustomerPaymentsPage />,
   [CUSTOMER_PAGES.settings.to]: <CustomerSettingsPage />,
 };
@@ -79,11 +83,13 @@ export const routes: RouteObject[] = [
       {
         path: '/workers',
         element: (
-          <MarketplacePage
-            title="Tìm thợ sửa chữa"
-            backTo="/services"
-            backLabel="Xem danh mục dịch vụ"
-          />
+          <section className="mx-auto grid max-w-6xl gap-6 px-4 py-8 sm:px-6 sm:py-12">
+            <PageHeader
+              title="Tìm thợ sửa chữa"
+              description="Tham khảo hồ sơ đã xác minh và đánh giá từ khách hàng."
+            />
+            <WorkerDirectory />
+          </section>
         ),
       },
       { path: '/workers/:id', element: <PublicWorkerProfilePage /> },
@@ -139,6 +145,7 @@ export const routes: RouteObject[] = [
             element: <RequireApprovedWorker />,
             children: [
               { path: '/worker', element: <WorkerHomePage /> },
+              { path: '/worker/reviews', element: <ReviewsPage scope="worker" /> },
               { path: '/worker/jobs', element: <WorkerJobsPage /> },
               { path: '/worker/jobs/:id', element: <WorkerJobDetailPage /> },
               { path: '/worker/quotations', element: <WorkerQuotationsPage /> },
@@ -158,6 +165,7 @@ export const routes: RouteObject[] = [
         element: <AdminDashboardLayout />,
         children: [
           { path: '/admin', element: <AdminHomePage /> },
+          { path: '/admin/reviews', element: <ReviewsPage scope="admin" /> },
           { path: '/admin/notifications', element: <NotificationsPage /> },
           { path: '/admin/chat-disputes', element: <AdminChatDisputesPage /> },
           { path: '/admin/chat-disputes/:id', element: <AdminChatDisputeDetailPage /> },

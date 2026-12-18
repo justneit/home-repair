@@ -1,3 +1,4 @@
+import { WorkerRating } from '@/features/reviews/Reputation';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   BadgeCheck,
@@ -212,6 +213,7 @@ function QuotationCard({
         />
         <div className="grid min-w-0 flex-1 gap-1">
           <h3 className="font-bold wrap-anywhere">{worker.displayName}</h3>
+          {worker.publicProfile && <WorkerRating id={worker.profileId} />}
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
             {worker.yearsOfExperience !== null && (
               <span>{worker.yearsOfExperience} năm kinh nghiệm</span>

@@ -93,6 +93,7 @@ const upcomingBenefits = [
   },
   {
     title: 'Đánh giá của khách hàng',
+    available: true,
     description: 'Tham khảo trải nghiệm của khách sau khi sửa chữa.',
     icon: MessageSquareText,
     className: 'bg-secondary',
@@ -149,11 +150,13 @@ export function WhyHomivo() {
 }
 
 function Benefit({
+  available,
   title,
   description,
   icon,
   className,
 }: {
+  available?: boolean;
   title: string;
   description: string;
   icon: LucideIcon;
@@ -164,7 +167,7 @@ function Benefit({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <IconTile icon={icon} className="bg-card" />
         <Badge variant="outline" className="bg-card">
-          Sắp ra mắt
+          {available ? 'Đã có' : 'Sắp ra mắt'}
         </Badge>
       </div>
       <div>
