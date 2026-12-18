@@ -28,6 +28,7 @@ import {
   PendingReschedule,
 } from '@/features/bookings/components/PendingDecisions';
 import { PriceSummary } from '@/features/bookings/components/PriceSummary';
+import { InvoicePanel } from '@/features/finance/components/InvoicePanel';
 import { ReasonDialog } from '@/features/bookings/components/ReasonDialog';
 import { RescheduleDialog } from '@/features/bookings/components/RescheduleDialog';
 import {
@@ -363,6 +364,10 @@ export function CustomerBookingPanel({
             )}
           </CardContent>
         </Card>
+
+        {(booking.paymentStatus === 'PENDING' || booking.paymentStatus === 'PAID') && (
+          <InvoicePanel bookingId={booking.id} side="customer" />
+        )}
 
         <Card>
           <CardHeader>

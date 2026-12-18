@@ -1,9 +1,15 @@
-import { ArrowUpRight, ClipboardCheck, ListChecks } from 'lucide-react';
+import { ArrowUpRight, ClipboardCheck, Landmark, ListChecks } from 'lucide-react';
 import { Link } from 'react-router';
 import { IconTile } from '@/components/IconTile';
 import { RoleHomePlaceholder } from '@/features/auth/components/RoleHomePlaceholder';
 
 const SHORTCUTS = [
+  {
+    to: '/admin/finance',
+    title: 'Tài chính',
+    description: 'Thanh toán, ví thợ, công nợ, rút tiền, hoàn tiền, đối soát và chính sách phí.',
+    icon: Landmark,
+  },
   {
     to: '/admin/worker-verifications',
     title: 'Duyệt hồ sơ thợ',

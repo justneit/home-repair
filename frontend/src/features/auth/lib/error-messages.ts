@@ -50,6 +50,18 @@ const MESSAGES: Record<string, string> = {
   BOOKING_ACTION_TOO_EARLY: 'Chưa đến thời điểm có thể thực hiện thao tác này.',
   GEOCODING_UNAVAILABLE: 'Chưa tra cứu được địa chỉ. Bạn vẫn có thể tự đặt ghim trên bản đồ.',
   GEOCODING_RATE_LIMITED: 'Bạn tìm kiếm quá nhanh. Vui lòng đợi một lát rồi thử lại.',
+  WORKER_FINANCIALLY_RESTRICTED:
+    'Ví của bạn đang bị hạn chế (công nợ quá hạn, vượt hạn mức hoặc không đủ khả năng chi trả phí nền tảng). Hãy nạp tiền hoặc thanh toán công nợ trong mục Ví.',
+  PAYMENT_STATUS_CONFLICT:
+    'Trạng thái thanh toán vừa thay đổi nên không thể thực hiện thao tác này. Thông tin mới nhất đã được tải lại.',
+  PAYMENT_ONLINE_PENDING:
+    'Đang có một giao dịch VNPay chưa có kết quả. Vui lòng hoàn tất hoặc chờ giao dịch hết hạn.',
+  FINANCE_STATUS_CONFLICT:
+    'Trạng thái giao dịch vừa thay đổi nên không thể thực hiện thao tác này. Vui lòng tải lại trang.',
+  INSUFFICIENT_BALANCE: 'Số dư không đủ để thực hiện giao dịch này.',
+  BANK_ACCOUNT_NOT_VERIFIED: 'Tài khoản ngân hàng của bạn cần được quản trị viên xác minh trước.',
+  WALLET_FROZEN: 'Ví của bạn đang tạm khóa. Vui lòng liên hệ quản trị viên.',
+  PAYMENT_PROVIDER_UNAVAILABLE: 'Cổng thanh toán VNPay đang không phản hồi. Vui lòng thử lại sau.',
 };
 
 const NETWORK_ERROR = 'Không thể kết nối đến máy chủ. Vui lòng thử lại sau.';

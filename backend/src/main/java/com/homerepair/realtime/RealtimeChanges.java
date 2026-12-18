@@ -31,6 +31,11 @@ public class RealtimeChanges {
     events.publishEvent(new Change(userId, "notifications"));
   }
 
+  /** Wallet, payment or other financial data of the user changed. */
+  public void finance(long userId) {
+    events.publishEvent(new Change(userId, "finance"));
+  }
+
   @TransactionalEventListener
   void dispatch(Change change) {
     try {

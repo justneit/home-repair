@@ -3,6 +3,7 @@ package com.homerepair.booking.service;
 import com.homerepair.booking.entity.Actor;
 import com.homerepair.booking.entity.Booking;
 import com.homerepair.booking.enums.BookingStatus;
+import com.homerepair.booking.event.BookingChanged;
 import com.homerepair.booking.repository.BookingRepository;
 import com.homerepair.chat.ChatBusinessEvents;
 import com.homerepair.common.exception.ApiException;
@@ -21,6 +22,7 @@ import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import java.util.function.BiConsumer;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 
 /**
@@ -39,6 +41,7 @@ class BookingWorkflow {
   private final BookingRepository bookings;
   private final WorkerProfileRepository profiles;
   private final WorkerSchedule schedule;
+  private final ApplicationEventPublisher events;
   private final Clock clock;
 
   BookingWorkflow(
@@ -48,6 +51,7 @@ class BookingWorkflow {
       BookingRepository bookings,
       WorkerProfileRepository profiles,
       WorkerSchedule schedule,
+      ApplicationEventPublisher events,
       Clock clock) {
     this.chat = chat;
     this.notifications = notifications;
@@ -55,6 +59,7 @@ class BookingWorkflow {
     this.bookings = bookings;
     this.profiles = profiles;
     this.schedule = schedule;
+    this.events = events;
     this.clock = clock;
   }
 
@@ -78,10 +83,13 @@ class BookingWorkflow {
             .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
     Instant now = now();
     var previousStatus = booking.getStatus();
+    int previousPrice = booking.getPriceVersion();
     int previousEvents = booking.getEvents().size();
     change.accept(booking, now);
     sync(booking, actor, now);
     bookings.flush(); // assigns ids to new history entries
+    // Finance (reservations, invoices) reacts in this transaction and may veto by throwing.
+    events.publishEvent(new BookingChanged(booking, previousStatus, previousPrice, now));
     if (previousStatus != BookingStatus.COMPLETED
         && booking.getStatus() == BookingStatus.COMPLETED) {
       notifications.serviceCompleted(booking, actor.user() == null ? 0 : actor.user().getId(), now);
@@ -91,6 +99,14 @@ class BookingWorkflow {
     }
     chat.bookingChanged(booking.getCustomer().getId(), booking.getWorker().getUser().getId());
     return booking;
+  }
+
+  /** Locks the request row, then the booking row, without changing anything. */
+  Booking lock(Long requestId, Long bookingId) {
+    requests.findByIdForUpdate(requestId).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+    return bookings
+        .findByIdForUpdate(bookingId)
+        .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
   }
 
   /** Rejects appointments in the past, too far ahead, or overlapping the worker's schedule. */

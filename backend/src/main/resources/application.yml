@@ -82,10 +82,27 @@ app:
     # Photos follow app.storage.max-file-size; videos have their own limit (at most one per request).
     # Keep spring.servlet.multipart.max-file-size above this value.
     max-video-size: ${APP_SERVICE_REQUEST_MAX_VIDEO_SIZE:20MB}
-  quotations:
-    # Estimated platform commission on labor costs only (materials excluded). Shown to workers as
-    # an estimate; nothing is deducted or collected in this phase.
-    commission-rate: ${APP_QUOTATION_COMMISSION_RATE:0.10}
+  vnpay:
+    # VNPay Sandbox (see docs/finance.md). Credentials stay on the backend; never VITE_* variables.
+    # mode: auto = Sandbox when both credentials are set, otherwise the local MOCK provider.
+    mode: ${APP_VNPAY_MODE:auto}
+    tmn-code: ${VNPAY_TMN_CODE:}
+    hash-secret: ${VNPAY_HASH_SECRET:}
+    pay-url: ${VNPAY_PAY_URL:https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
+    api-url: ${VNPAY_API_URL:https://sandbox.vnpayment.vn/merchant_webapi/api/transaction}
+    # Frontend page the browser returns to. The IPN URL is configured in the VNPay merchant portal:
+    # <public backend URL>/api/v1/payments/vnpay/ipn
+    return-url: ${APP_VNPAY_RETURN_URL:http://localhost:5173/payments/vnpay-return}
+    expiry: ${APP_VNPAY_EXPIRY:15m}
+  finance:
+    # Commission rate, debt limit, minimums and the settlement period are versioned in the
+    # finance_policies table and changed by administrators (Admin > Tài chính > Chính sách).
+    scheduler:
+      enabled: ${APP_FINANCE_SCHEDULER_ENABLED:true}
+      initial-delay: 1m
+      settlement-delay: ${APP_FINANCE_SETTLEMENT_DELAY:5m}
+      reconcile-delay: ${APP_FINANCE_RECONCILE_DELAY:5m}
+      reminder-delay: ${APP_FINANCE_REMINDER_DELAY:30m}
   chat:
     completion-grace: ${APP_CHAT_COMPLETION_GRACE:24h}
     history-retention: ${APP_CHAT_HISTORY_RETENTION:30d}

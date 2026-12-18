@@ -12,4 +12,13 @@ public record Actor(User user, ActorRole role) {
   public static Actor worker(User user) {
     return new Actor(user, ActorRole.WORKER);
   }
+
+  public static Actor admin(User user) {
+    return new Actor(user, ActorRole.ADMIN);
+  }
+
+  /** Automatic changes (no user). */
+  public static Actor system() {
+    return new Actor(null, ActorRole.SYSTEM);
+  }
 }

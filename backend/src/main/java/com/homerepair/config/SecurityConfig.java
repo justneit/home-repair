@@ -112,6 +112,11 @@ public class SecurityConfig {
                 .authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/v1/realtime")
                 .permitAll()
+                // VNPay calls the IPN server-to-server; it is authenticated by its HMAC signature.
+                .requestMatchers(HttpMethod.GET, "/api/v1/payments/vnpay/ipn")
+                .permitAll()
+                .requestMatchers("/api/v1/payments/**")
+                .authenticated()
                 .requestMatchers("/api/v1/chat/**", "/api/v1/notifications/**")
                 .authenticated()
                 .requestMatchers("/api/v1/customer/**")
@@ -129,6 +134,11 @@ public class SecurityConfig {
                 .hasRole("WORKER")
                 // Other service-provider functions require effective approval.
                 .requestMatchers("/api/v1/worker/verification", "/api/v1/worker/verification/**")
+                .hasRole("WORKER")
+                // The wallet stays reachable after a suspension so debts can be repaid and
+                // balances withdrawn.
+                .requestMatchers(
+                    "/api/v1/worker/wallet", "/api/v1/worker/wallet/**", "/api/v1/worker/earnings")
                 .hasRole("WORKER")
                 .requestMatchers("/api/v1/worker/**")
                 .access(approvedWorker)

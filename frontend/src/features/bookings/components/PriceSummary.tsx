@@ -52,7 +52,8 @@ export function PriceSummary({
           </Line>
           <Line label="Bạn nhận ước tính">{formatMoney(earnings.workerProceeds)}</Line>
           <p className="text-xs text-muted-foreground">
-            Chỉ tính trên tiền công đã duyệt. Giai đoạn này nền tảng chưa thu phí.
+            Chỉ tính trên tiền công đã duyệt, không tính vật tư. Phí được ghi nhận khi khách thanh
+            toán.
           </p>
         </dl>
       )}
@@ -91,7 +92,8 @@ export function PriceSummary({
             </dd>
           </div>
           <p className="text-xs text-muted-foreground">
-            Chức năng thanh toán sẽ có ở giai đoạn sau; hiện chưa thu tiền qua Homivo.
+            Thanh toán qua VNPay hoặc tiền mặt ở mục Thanh toán. Hóa đơn chỉ được ghi nhận khi
+            Homivo xác nhận.
           </p>
         </dl>
       )}

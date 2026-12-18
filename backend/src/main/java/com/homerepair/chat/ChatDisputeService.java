@@ -64,7 +64,9 @@ class ChatDisputeService {
                 JOIN service_requests r ON r.id = b.service_request_id
                 JOIN chat_conversations c ON c.quotation_id = b.quotation_id
                 LEFT JOIN chat_dispute_resolutions d ON d.booking_id = b.id
-                WHERE b.status = 'DISPUTED' AND d.booking_id IS NULL AND c.purged_at IS NULL
+                WHERE ((b.status = 'DISPUTED' AND d.booking_id IS NULL)
+                  OR EXISTS (SELECT 1 FROM payment_disputes pd WHERE pd.booking_id = b.id AND pd.status = 'OPEN'))
+                AND c.purged_at IS NULL
                 AND (? = 0 OR b.id < ?) ORDER BY b.id DESC LIMIT 31
                 """)
             .params(before, before)
@@ -121,7 +123,8 @@ class ChatDisputeService {
         db.sql(
                 """
                 SELECT c.id FROM chat_conversations c JOIN bookings b ON b.quotation_id = c.quotation_id
-                WHERE b.id = ? AND b.status = 'DISPUTED'
+                WHERE b.id = ? AND (b.status = 'DISPUTED'
+                  OR EXISTS (SELECT 1 FROM payment_disputes pd WHERE pd.booking_id = b.id AND pd.status = 'OPEN'))
                 """)
             .param(booking)
             .query(Long.class)

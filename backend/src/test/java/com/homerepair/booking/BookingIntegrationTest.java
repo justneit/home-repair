@@ -590,6 +590,8 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
     int quotation = quote(worker, request, 300_000, future(3), "09:00", 90);
     assertThat(accept(customer, request, quotation, 1)).hasStatusOk();
     // Simulate data from before the booking module: an ASSIGNED request without a booking.
+    jdbc.update("DELETE FROM commission_reservations");
+    jdbc.update("UPDATE worker_wallets SET reserved_commission = 0");
     jdbc.update("DELETE FROM booking_events");
     jdbc.update("DELETE FROM bookings");
 

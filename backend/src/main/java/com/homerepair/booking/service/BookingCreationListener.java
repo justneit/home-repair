@@ -2,12 +2,15 @@ package com.homerepair.booking.service;
 
 import com.homerepair.booking.entity.Actor;
 import com.homerepair.booking.entity.Booking;
+import com.homerepair.booking.event.BookingChanged;
 import com.homerepair.booking.repository.BookingRepository;
 import com.homerepair.common.exception.ApiException;
 import com.homerepair.common.exception.ErrorCode;
+import com.homerepair.finance.policy.FinancePolicyService;
 import com.homerepair.notification.BusinessNotifications;
 import com.homerepair.quotation.entity.Quotation;
 import com.homerepair.quotation.event.QuotationAccepted;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
@@ -23,12 +26,20 @@ class BookingCreationListener {
   private final BusinessNotifications notifications;
   private final BookingRepository bookings;
   private final WorkerSchedule schedule;
+  private final FinancePolicyService policies;
+  private final ApplicationEventPublisher events;
 
   BookingCreationListener(
-      BusinessNotifications notifications, BookingRepository bookings, WorkerSchedule schedule) {
+      BusinessNotifications notifications,
+      BookingRepository bookings,
+      WorkerSchedule schedule,
+      FinancePolicyService policies,
+      ApplicationEventPublisher events) {
     this.notifications = notifications;
     this.bookings = bookings;
     this.schedule = schedule;
+    this.policies = policies;
+    this.events = events;
   }
 
   @EventListener
@@ -42,8 +53,14 @@ class BookingCreationListener {
         null)) {
       throw new ApiException(ErrorCode.BOOKING_SCHEDULE_CONFLICT);
     }
+    // The commission rate in force at confirmation is preserved for the whole booking.
+    int rate = policies.current().commissionRateBps();
     Booking booking =
-        bookings.save(Booking.confirm(quotation, Actor.customer(event.actor()), event.at()));
+        bookings.save(Booking.confirm(quotation, rate, Actor.customer(event.actor()), event.at()));
+    bookings.flush();
+    // Finance re-validates the worker's financial eligibility and reserves the commission; a
+    // restriction rolls the whole acceptance back.
+    events.publishEvent(new BookingChanged(booking, null, booking.getPriceVersion(), event.at()));
     notifications.bookingCreated(booking, event.actor().getId(), event.at());
   }
 }

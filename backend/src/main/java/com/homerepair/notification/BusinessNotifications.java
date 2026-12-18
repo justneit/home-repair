@@ -98,6 +98,10 @@ public class BusinessNotifications {
           case NO_SHOW_REPORTED -> "Đã ghi nhận vắng mặt tại lịch hẹn";
           case TERMINATED -> "Dịch vụ đã dừng";
           case DISPUTE_OPENED -> "Đã mở tranh chấp dịch vụ";
+          case PAYMENT_COMPLETED -> "Đã thanh toán dịch vụ";
+          case DISPUTE_RESOLVED -> "Tranh chấp đã được giải quyết";
+          case SETTLEMENT_REVISED -> "Số tiền thanh toán đã được điều chỉnh";
+          case PAYMENT_WAIVED -> "Dịch vụ không cần thanh toán";
         };
     long actor = event.getActor() == null ? 0 : event.getActor().getId();
     bookingNotice(booking, actor, "event:" + event.getId(), title, event.getCreatedAt());

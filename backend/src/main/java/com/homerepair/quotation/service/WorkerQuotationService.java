@@ -5,6 +5,8 @@ import com.homerepair.chat.ChatBusinessEvents;
 import com.homerepair.common.exception.ApiException;
 import com.homerepair.common.exception.ErrorCode;
 import com.homerepair.common.response.PageResponse;
+import com.homerepair.finance.policy.FinancePolicyService;
+import com.homerepair.finance.wallet.FinanceEligibility;
 import com.homerepair.notification.BusinessNotifications;
 import com.homerepair.quotation.dto.QuotationForm;
 import com.homerepair.quotation.dto.QuotationResponses.PricingPolicy;
@@ -47,7 +49,8 @@ public class WorkerQuotationService {
   private final WorkerEligibility eligibility;
   private final JobRepository jobs;
   private final QuotationRepository quotations;
-  private final QuotationProperties properties;
+  private final FinancePolicyService policies;
+  private final FinanceEligibility finance;
   private final WorkerSchedule schedule;
   private final Clock clock;
 
@@ -57,7 +60,8 @@ public class WorkerQuotationService {
       WorkerEligibility eligibility,
       JobRepository jobs,
       QuotationRepository quotations,
-      QuotationProperties properties,
+      FinancePolicyService policies,
+      FinanceEligibility finance,
       WorkerSchedule schedule,
       Clock clock) {
     this.chat = chat;
@@ -65,13 +69,14 @@ public class WorkerQuotationService {
     this.eligibility = eligibility;
     this.jobs = jobs;
     this.quotations = quotations;
-    this.properties = properties;
+    this.policies = policies;
+    this.finance = finance;
     this.schedule = schedule;
     this.clock = clock;
   }
 
   public PricingPolicy pricing() {
-    return new PricingPolicy(properties.commissionRate(), "LABOR");
+    return new PricingPolicy(policies.current().commissionRate(), "LABOR");
   }
 
   @Transactional(readOnly = true)
@@ -115,9 +120,17 @@ public class WorkerQuotationService {
       throw new ApiException(ErrorCode.QUOTATION_ALREADY_SUBMITTED);
     }
     Quotation.Terms terms = terms(form, worker);
+    // A worker over the debt limit, with overdue debt or without capacity for the estimated
+    // commission cannot quote (409 WORKER_FINANCIALLY_RESTRICTED).
+    finance.require(worker.profileId(), finance.estimateCommission(terms.laborCost()));
     Quotation quotation =
         Quotation.submit(
-            request, worker.profile(), terms, properties.commissionRateBps(), worker.user(), now());
+            request,
+            worker.profile(),
+            terms,
+            policies.current().commissionRateBps(),
+            worker.user(),
+            now());
     request.quotationActivated();
     quotations.saveAndFlush(quotation);
     chat.quotationSubmitted(quotation);
@@ -135,7 +148,9 @@ public class WorkerQuotationService {
       throw new ApiException(ErrorCode.QUOTATION_STATUS_CONFLICT);
     }
     Instant at = now();
-    quotation.revise(terms(form, worker), properties.commissionRateBps(), worker.user(), at);
+    Quotation.Terms terms = terms(form, worker);
+    finance.require(worker.profileId(), finance.estimateCommission(terms.laborCost()));
+    quotation.revise(terms, policies.current().commissionRateBps(), worker.user(), at);
     notifications.quotation(quotation, true, "updated", "Báo giá đã được cập nhật", at);
     quotations.flush();
     return WorkerDetail.of(quotation);

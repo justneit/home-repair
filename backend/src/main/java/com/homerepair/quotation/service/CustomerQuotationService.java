@@ -5,6 +5,7 @@ import com.homerepair.chat.ChatBusinessEvents;
 import com.homerepair.common.exception.ApiException;
 import com.homerepair.common.exception.ErrorCode;
 import com.homerepair.customer.service.CustomerAccountAccess;
+import com.homerepair.finance.wallet.FinanceEligibility;
 import com.homerepair.notification.BusinessNotifications;
 import com.homerepair.quotation.dto.QuotationResponses.CustomerView;
 import com.homerepair.quotation.dto.QuotationResponses.WorkerInfo;
@@ -52,6 +53,7 @@ public class CustomerQuotationService {
   private final WorkerEligibility eligibility;
   private final WorkerSchedule schedule;
   private final ApplicationEventPublisher events;
+  private final FinanceEligibility finance;
   private final Clock clock;
 
   public CustomerQuotationService(
@@ -64,6 +66,7 @@ public class CustomerQuotationService {
       WorkerEligibility eligibility,
       WorkerSchedule schedule,
       ApplicationEventPublisher events,
+      FinanceEligibility finance,
       Clock clock) {
     this.chat = chat;
     this.notifications = notifications;
@@ -74,6 +77,7 @@ public class CustomerQuotationService {
     this.eligibility = eligibility;
     this.schedule = schedule;
     this.events = events;
+    this.finance = finance;
     this.clock = clock;
   }
 
@@ -122,6 +126,8 @@ public class CustomerQuotationService {
     if (eligibility.of(profile).issueFor(request, false) != null) {
       throw new ApiException(ErrorCode.QUOTATION_WORKER_INELIGIBLE);
     }
+    // Re-checked with the wallet locked when the booking is created (commission reservation).
+    finance.require(profile.getId(), finance.estimateCommission(chosen.getLaborCost()));
 
     Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
     for (Quotation competing : active) {
@@ -186,6 +192,13 @@ public class CustomerQuotationService {
             quotation.getDurationMinutes(),
             null)) {
       issue = Issue.SCHEDULE_CONFLICT;
+    }
+    if (issue == null
+        && quotation.isActive()
+        && !finance
+            .blockers(worker.profileId(), finance.estimateCommission(quotation.getLaborCost()))
+            .isEmpty()) {
+      issue = Issue.FINANCIAL_RESTRICTION;
     }
     boolean acceptable =
         quotation.isActive() && request.getStatus().isOpenForQuotations() && issue == null;

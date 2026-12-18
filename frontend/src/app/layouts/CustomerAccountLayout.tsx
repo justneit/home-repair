@@ -6,6 +6,7 @@ import { CUSTOMER_PAGES } from '@/features/customer/customer-routes';
 const accountNavigation = [
   CUSTOMER_PAGES.profile,
   CUSTOMER_PAGES.addresses,
+  CUSTOMER_PAGES.payments,
   CUSTOMER_PAGES.settings,
 ];
 

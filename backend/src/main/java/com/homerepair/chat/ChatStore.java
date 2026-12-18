@@ -187,7 +187,8 @@ class ChatStore {
                 OR EXISTS (SELECT 1 FROM chat_messages m WHERE m.quotation_id = chat.round_id))
               AND NOT EXISTS (SELECT 1 FROM bookings b LEFT JOIN chat_dispute_resolutions d
                 ON d.booking_id = b.id WHERE b.id = chat.booking_id
-                AND b.status = 'DISPUTED' AND d.booking_id IS NULL)
+                AND ((b.status = 'DISPUTED' AND d.booking_id IS NULL)
+                  OR EXISTS (SELECT 1 FROM payment_disputes pd WHERE pd.booking_id = b.id AND pd.status = 'OPEN')))
             ORDER BY round_id LIMIT 200
             """)
         .param("cutoff", DatabaseUtc.write(cutoff))
@@ -202,7 +203,8 @@ class ChatStore {
                 SELECT COUNT(*) FROM chat WHERE round_id = :quote AND closed_at <= :cutoff
                 AND NOT EXISTS (SELECT 1 FROM bookings b LEFT JOIN chat_dispute_resolutions d
                   ON d.booking_id = b.id WHERE b.id = chat.booking_id
-                  AND b.status = 'DISPUTED' AND d.booking_id IS NULL)
+                  AND ((b.status = 'DISPUTED' AND d.booking_id IS NULL)
+                    OR EXISTS (SELECT 1 FROM payment_disputes pd WHERE pd.booking_id = b.id AND pd.status = 'OPEN')))
                 """)
             .param("quote", round.quotationId())
             .param("cutoff", DatabaseUtc.write(cutoff))
@@ -216,8 +218,10 @@ class ChatStore {
             """
             SELECT b.id FROM bookings b JOIN worker_profiles w ON w.id = b.worker_profile_id
             LEFT JOIN chat_dispute_resolutions d ON d.booking_id = b.id
-            WHERE b.service_request_id = ? AND w.user_id = ? AND b.status = 'DISPUTED'
-            AND d.booking_id IS NULL ORDER BY b.id
+            WHERE b.service_request_id = ? AND w.user_id = ?
+            AND ((b.status = 'DISPUTED' AND d.booking_id IS NULL)
+              OR EXISTS (SELECT 1 FROM payment_disputes pd WHERE pd.booking_id = b.id AND pd.status = 'OPEN'))
+            ORDER BY b.id
             """)
         .params(c.requestId(), c.workerId())
         .query(Long.class)

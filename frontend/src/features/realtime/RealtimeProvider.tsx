@@ -66,6 +66,8 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       }
       void queries.invalidateQueries({ queryKey: ['chat'] });
       void queries.invalidateQueries({ queryKey: ['notifications'] });
+      // Payments, wallets and payouts (resource "finance"); only mounted queries refetch.
+      void queries.invalidateQueries({ queryKey: ['finance'] });
     };
     let checkBookings = false;
     const queueReconcile = (resource: string) => {
