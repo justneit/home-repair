@@ -61,6 +61,7 @@ class FinanceIntegrationTest extends AbstractIntegrationTest {
   private static final String BA_DINH = "00004";
 
   @Autowired private UserService users;
+  @Autowired private com.homerepair.review.ReviewPolicy reviewPolicy;
   @Autowired private PaymentGateway gateway;
   @Autowired private VnpayProperties vnpay;
   @Autowired private SettlementService settlement;
@@ -457,6 +458,7 @@ class FinanceIntegrationTest extends AbstractIntegrationTest {
     String worker = approvedWorker("tho@example.com", "0912345678");
     int booking = awaitingPayment(customer, worker, 300_000);
     payOnlineAndSettle(customer, worker, booking);
+    assertThat(review(booking, customer, 2, 0)).hasStatusOk();
     long invoiceId = invoiceId(booking);
 
     // More than paid is refused.
@@ -473,6 +475,10 @@ class FinanceIntegrationTest extends AbstractIntegrationTest {
             admin,
             "{\"commissionableAmount\":100000,\"materialAmount\":0,\"reason\":\"Khách hàng phàn nàn một phần công việc chưa đạt.\"}");
     assertThat(refund).hasStatusOk();
+    assertThat(get("/api/v1/worker/reviews", worker))
+        .bodyJson()
+        .extractingPath("$.summary.score.average")
+        .isEqualTo(2.0);
     // 100,000 of 300,000 commissionable → one third of the 30,000 commission.
     assertThat(refund).bodyJson().extractingPath("$.commissionReversed").isEqualTo(10_000);
     var detail = get(ADMIN + "/payments/" + invoiceId, admin);
@@ -620,6 +626,214 @@ class FinanceIntegrationTest extends AbstractIntegrationTest {
 
   // --- helpers -----------------------------------------------------------------------------------
 
+  private MvcTestResult review(int booking, String token, int rating, int revision) {
+    var request =
+        multipart(
+                revision == 0 ? HttpMethod.POST : HttpMethod.PUT,
+                CUSTOMER_BOOKINGS + "/" + booking + "/review")
+            .file(
+                new MockMultipartFile(
+                    "draft",
+                    "",
+                    "application/json",
+                    ("""
+                      {"rating":%d,"feedback":"Làm cẩn thận","revision":%d,"tags":["WORKMANSHIP"]}
+                    """)
+                        .formatted(rating, revision)
+                        .getBytes(StandardCharsets.UTF_8)))
+            .file(renamed(png("sample"), "photos"));
+    request.header(HttpHeaders.AUTHORIZATION, bearer(token));
+    return mvc.perform(request);
+  }
+
+  @Test
+  void reviewLifecycle() throws Exception {
+    String customer = customer("owner@example.com", "0902345678");
+    String worker = approvedWorker("tho@example.com", "0912345678");
+    int booking = awaitingPayment(customer, worker, 300_000);
+    assertThat(review(booking, customer, 4, 0)).hasStatus(HttpStatus.CONFLICT);
+    payOnline(customer, booking);
+    assertThat(review(booking, worker, 4, 0)).hasStatus(HttpStatus.FORBIDDEN);
+    assertThat(review(booking, customer("other@example.com", "0981234567"), 4, 0))
+        .hasStatus(HttpStatus.NOT_FOUND);
+    assertThat(review(booking, customer, 6, 0)).hasStatus4xxClientError();
+    var barrier = new CyclicBarrier(2);
+    try (var pool = Executors.newFixedThreadPool(2)) {
+      List<Future<Integer>> calls = new ArrayList<>();
+      for (int i = 0; i < 2; i++)
+        calls.add(
+            pool.submit(() -> {
+              barrier.await();
+              return review(booking, customer, 2, 0).getResponse().getStatus();
+            }));
+      assertThat(List.of(calls.getFirst().get(), calls.getLast().get()))
+          .containsExactlyInAnyOrder(200, 409);
+    }
+    assertThat(review(booking, customer, 4, 1)).hasStatusOk();
+    var mine = get(CUSTOMER_BOOKINGS + "/" + booking + "/review", customer);
+    assertThat(mine).hasStatusOk();
+    int id = json(mine, "$.review.id");
+    int profile = json(mine, "$.review.workerId");
+    int photo = json(mine, "$.review.photos[0]");
+    var url = "/api/v1/workers/" + profile + "/reviews";
+    assertThat(get("/api/v1/workers", null))
+        .bodyJson()
+        .extractingPath("$[0].score.count")
+        .isEqualTo(1);
+    assertThat(get(url + "/photos/" + photo, null)).hasStatusOk();
+    var list = get(url + "?rating=4", null);
+    assertThat(list).hasStatusOk();
+    assertThat(list).bodyJson().extractingPath("$.summary.score.average").isEqualTo(4.0);
+    assertThat(list).bodyJson().extractingPath("$.summary.distribution.4").isEqualTo(1);
+    assertThat(list).bodyJson().extractingPath("$.summary.completed").isEqualTo(1);
+    assertThat(list)
+        .bodyJson()
+        .extractingPath("$.summary.positiveTags[0]")
+        .isEqualTo("WORKMANSHIP");
+    assertThat(list.getResponse().getContentAsString())
+        .doesNotContain("owner@example.com", "0902345678", "customerId", "address", "payableAmount")
+        .contains("***");
+    var response = "/api/v1/worker/reviews/" + id + "/response";
+    String reply = "{\"revision\":2,\"text\":\"Cảm ơn bạn\"}";
+    assertThat(post(response, customer, reply)).hasStatus(HttpStatus.FORBIDDEN);
+    assertThat(post(response, worker, reply)).hasStatusOk();
+    assertThat(post(response, worker, reply)).hasStatus(HttpStatus.CONFLICT);
+    assertThat(put(response, worker, reply.replace("2", "3"))).hasStatusOk();
+    var adminPath = "/api/v1/admin/reviews/" + id + "/moderation";
+    String hide =
+        "{\"revision\":4,\"target\":\"RESPONSE\",\"decision\":\"HIDE\",\"reason\":\"Thông tin cá nhân\"}";
+    assertThat(
+            post(
+                "/api/v1/customer/reviews/" + id + "/reports",
+                customer,
+                hide.replace("\"decision\":\"HIDE\",", "")))
+        .hasStatusOk();
+    assertThat(get("/api/v1/admin/reviews?status=REPORTED", admin))
+        .bodyJson()
+        .extractingPath("$.items[0].id")
+        .isEqualTo(id);
+    assertThat(post(adminPath, worker, hide)).hasStatus(HttpStatus.FORBIDDEN);
+    assertThat(post(adminPath, admin, hide.replace("Thông tin cá nhân", " ")))
+        .hasStatus4xxClientError();
+    assertThat(post(adminPath, admin, hide)).hasStatusOk();
+    assertThat(get(url, null).getResponse().getContentAsString()).doesNotContain("Cảm ơn bạn");
+    assertThat(get(url, null)).bodyJson().extractingPath("$.summary.score.count").isEqualTo(1);
+    String hideReview = hide.replace("RESPONSE", "REVIEW");
+    assertThat(post(adminPath, admin, hideReview.replace("4", "5"))).hasStatusOk();
+    assertThat(get(url, null)).bodyJson().extractingPath("$.summary.score.count").isEqualTo(0);
+    assertThat(get(url + "/photos/" + photo, null)).hasStatus(HttpStatus.NOT_FOUND);
+    assertThat(post(adminPath, admin, hideReview.replace("4", "6").replace("HIDE", "RESTORE")))
+        .hasStatusOk();
+    assertThat(get(url, null)).bodyJson().extractingPath("$.summary.score.count").isEqualTo(1);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM in_app_notifications WHERE event_key LIKE 'review:%' OR event_key LIKE 'response:%'",
+                Integer.class))
+        .isEqualTo(2);
+    jdbc.update("UPDATE booking_reviews SET created_at=UTC_TIMESTAMP()-INTERVAL 8 DAY");
+    assertThat(review(booking, customer, 3, 7)).hasStatus(HttpStatus.CONFLICT);
+    assertThat(post(adminPath, admin, hide.replace("4", "7").replace("HIDE", "RESTORE")))
+        .hasStatusOk();
+    assertThat(
+            mvc.delete()
+                .uri(response + "?revision=8")
+                .header(HttpHeaders.AUTHORIZATION, bearer(worker))
+                .exchange())
+        .hasStatusOk();
+    assertThat(get("/api/v1/customer/reviews", customer).getResponse().getContentAsString())
+        .doesNotContain("Cảm ơn bạn");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM review_events WHERE action='EDIT'", Integer.class))
+        .isOne();
+  }
+
+  @Test
+  void reviewWindowAndDispute() {
+    String customer = customer("owner@example.com", "0902345678");
+    String worker = approvedWorker("tho@example.com", "0912345678");
+    int booking = awaitingPayment(customer, worker, 300_000);
+    payOnline(customer, booking);
+    jdbc.update(
+        "UPDATE booking_events SET created_at=UTC_TIMESTAMP()-INTERVAL 31 DAY WHERE action='PAYMENT_COMPLETED'");
+    assertThat(review(booking, customer, 4, 0)).hasStatus(HttpStatus.CONFLICT);
+    jdbc.update(
+        "UPDATE booking_events SET created_at=UTC_TIMESTAMP()-INTERVAL 2 DAY WHERE action='PAYMENT_COMPLETED'");
+    assertThat(
+            post(
+                CUSTOMER_BOOKINGS + "/" + booking + "/payments/dispute",
+                customer,
+                "{\"reason\":\"Vòi nước lại rò rỉ sau một ngày sử dụng.\"}"))
+        .hasStatusOk();
+    assertThat(review(booking, customer, 4, 0)).hasStatus(HttpStatus.CONFLICT);
+  }
+
+  @Test
+  void reviewAfterWaiverAndReminder() {
+    String customer = customer("owner@example.com", "0902345678");
+    String worker = approvedWorker("tho@example.com", "0912345678");
+    int booking = startedBooking(customer, worker, 300_000);
+    assertThat(
+            post(
+                CUSTOMER_BOOKINGS + "/" + booking + "/dispute",
+                customer,
+                "{\"reason\":\"Không thống nhất phương án sửa chữa.\"}"))
+        .hasStatusOk();
+    assertThat(review(booking, customer, 3, 0)).hasStatus(HttpStatus.CONFLICT);
+    assertThat(
+            post(
+                ADMIN + "/disputed-bookings/" + booking + "/resolution",
+                admin,
+                "{\"laborCost\":0,\"materialCost\":0,\"inspectionOnly\":false,\"note\":\"Hai bên đồng ý miễn phí sửa chữa.\"}"))
+        .hasStatusOk();
+    jdbc.update(
+        "UPDATE booking_events SET created_at=UTC_TIMESTAMP()-INTERVAL 2 DAY WHERE action='DISPUTE_RESOLVED'");
+    reviewPolicy.remind();
+    reviewPolicy.remind();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM in_app_notifications WHERE event_key LIKE 'review-reminder:%'",
+                Integer.class))
+        .isOne();
+    assertThat(review(booking, customer, 3, 0)).hasStatusOk();
+    assertThat(get("/api/v1/worker/reviews?status=UNANSWERED", worker))
+        .bodyJson()
+        .extractingPath("$.items[0].rating")
+        .isEqualTo(3);
+  }
+
+  @Test
+  void reviewReputationCountsOnlyWorkerCancellations() {
+    String customer = customer("owner@example.com", "0902345678");
+    String worker = approvedWorker("tho@example.com", "0912345678");
+    int first = awaitingPayment(customer, worker, 300_000);
+    payOnline(customer, first);
+    assertThat(review(first, customer, 2, 0)).hasStatusOk();
+    int second = awaitingPayment(customer, worker, 300_000);
+    payOnline(customer, second);
+    assertThat(review(second, customer, 5, 0)).hasStatusOk();
+    String reason = "{\"reason\":\"Không thể sắp xếp thời gian thực hiện.\"}";
+    int cancelled = confirmedBooking(customer, worker, 300_000);
+    assertThat(post(CUSTOMER_BOOKINGS + "/" + cancelled + "/cancel", customer, reason))
+        .hasStatusOk();
+    assertThat(review(cancelled, customer, 4, 0)).hasStatus(HttpStatus.CONFLICT);
+    int declined = confirmedBooking(customer, worker, 300_000);
+    assertThat(post(WORKER_BOOKINGS + "/" + declined + "/cancel", worker, reason)).hasStatusOk();
+    var result = get("/api/v1/worker/reviews?rating=2&sort=LOWEST", worker);
+    assertThat(result).bodyJson().extractingPath("$.summary.completionRate").isEqualTo(66.7);
+    assertThat(result).bodyJson().extractingPath("$.summary.completed").isEqualTo(2);
+    assertThat(result).bodyJson().extractingPath("$.summary.score.average").isEqualTo(3.5);
+    assertThat(result).bodyJson().extractingPath("$.items").asList().hasSize(1);
+    int id = json(result, "$.items[0].id");
+    String stranger = approvedWorker("stranger@example.com", "0912345671");
+    assertThat(
+            post(
+                "/api/v1/worker/reviews/" + id + "/response",
+                stranger,
+                "{\"revision\":1,\"text\":\"Xin chào\"}"))
+        .hasStatus(HttpStatus.FORBIDDEN);
+  }
+
   private void assertIntegrity() {
     var integrity = adminFinance.integrity();
     assertThat(integrity.problems()).isEmpty();
@@ -697,6 +911,23 @@ class FinanceIntegrationTest extends AbstractIntegrationTest {
 
   /** Publishes a request, quotes, accepts and completes it; returns a booking awaiting payment. */
   private int awaitingPayment(String customer, String worker, long labor) {
+    int booking = startedBooking(customer, worker, labor);
+    assertThat(submitCompletion(worker, booking)).hasStatusOk();
+    assertThat(post(CUSTOMER_BOOKINGS + "/" + booking + "/completion/confirm", customer, null))
+        .hasStatusOk();
+    assertThat(bookingStatus(booking)).isEqualTo("AWAITING_PAYMENT");
+    return booking;
+  }
+
+  private int startedBooking(String customer, String worker, long labor) {
+    int booking = confirmedBooking(customer, worker, labor);
+    for (String step : List.of("depart", "arrive", "start")) {
+      assertThat(post(WORKER_BOOKINGS + "/" + booking + "/" + step, worker, null)).hasStatusOk();
+    }
+    return booking;
+  }
+
+  private int confirmedBooking(String customer, String worker, long labor) {
     long request = publish(customer);
     var quoted =
         post(
@@ -712,13 +943,6 @@ class FinanceIntegrationTest extends AbstractIntegrationTest {
     int booking =
         jdbc.queryForObject(
             "SELECT id FROM bookings WHERE service_request_id = ?", Integer.class, request);
-    for (String step : List.of("depart", "arrive", "start")) {
-      assertThat(post(WORKER_BOOKINGS + "/" + booking + "/" + step, worker, null)).hasStatusOk();
-    }
-    assertThat(submitCompletion(worker, booking)).hasStatusOk();
-    assertThat(post(CUSTOMER_BOOKINGS + "/" + booking + "/completion/confirm", customer, null))
-        .hasStatusOk();
-    assertThat(bookingStatus(booking)).isEqualTo("AWAITING_PAYMENT");
     return booking;
   }
 

@@ -7,6 +7,7 @@ const accountNavigation = [
   CUSTOMER_PAGES.profile,
   CUSTOMER_PAGES.addresses,
   CUSTOMER_PAGES.payments,
+  CUSTOMER_PAGES.reviews,
   CUSTOMER_PAGES.settings,
 ];
 

@@ -41,8 +41,8 @@ or the attachments' original file names.
 - Exact contact and address (`customerContact`) are returned only to the worker whose quotation
   was accepted (job detail and quotation detail).
 - Customers see quotation prices, appointment, approach, notes and real worker data (name and
-  experience from the effective approval, verification, availability, photo flag). No ratings,
-  reviews or job statistics are shown because none exist yet. Commission data is worker-only.
+  experience from the effective approval, verification, availability, photo flag). Public profiles include
+  [ratings and review counts](reviews.md). Commission data is worker-only.
 
 ## Pricing
 

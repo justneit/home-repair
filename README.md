@@ -14,6 +14,7 @@ price adjustments, rescheduling and completion (see [docs/bookings.md](docs/book
 transaction chat and in-app notifications (see [API and retention policy](docs/chat-and-notifications.md)).
 Payments (VNPay Sandbox or cash), worker wallets, commission, settlement and simulated withdrawals are
 described in [docs/finance.md](docs/finance.md).
+See [reviews and worker reputation](docs/reviews.md) for eligibility, statistics, responses and moderation.
 Customers can save map pins and workers can navigate to confirmed destinations in Homivo.
 See [maps and live navigation](docs/maps-and-navigation.md) for provider setup and limitations.
 

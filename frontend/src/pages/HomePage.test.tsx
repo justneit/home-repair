@@ -132,7 +132,7 @@ describe('HomePage', () => {
     expect(trigger).toHaveTextContent('ĐA');
   });
 
-  it('links active services to requests and has a coming-soon state for worker discovery', async () => {
+  it('links active services to requests and opens worker discovery', async () => {
     const { router } = renderApp('/services');
     expect(await screen.findByRole('link', { name: new RegExp(category.name) })).toHaveAttribute(
       'href',
@@ -140,7 +140,7 @@ describe('HomePage', () => {
     );
     fireEvent.click(screen.getByRole('link', { name: 'Tìm thợ' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/workers'));
-    expect(screen.getByRole('heading', { name: 'Sắp ra mắt' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Tìm thợ sửa chữa' })).toBeInTheDocument();
   });
 
   it('allows retrying a failed category request and handles an empty result', async () => {

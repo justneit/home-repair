@@ -1,3 +1,4 @@
+import { WorkerDirectory } from '@/features/reviews/Reputation';
 import { Link } from 'react-router';
 import { PageHeader } from '@/components/PageHeader';
 import { buttonVariants } from '@/components/ui/button';
@@ -26,6 +27,7 @@ export function ServicesPage() {
         }
       />
       <ServiceCategoryGrid categories={categories} getHref={(id) => newRequestLink(user, id)} />
+      <WorkerDirectory preview />
     </section>
   );
 }

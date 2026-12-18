@@ -211,7 +211,7 @@ Migrations: `V20261205100000__create_bookings_tables.sql` (also widens
 - **Payment and commission:** implemented by the finance module ([Financial system](finance.md)).
 - **Disputes:** `DISPUTED` bookings wait for an admin resolution module; none exists yet.
 - **Notifications / chat:** subscribe to the booking events; none are sent now.
-- **Reviews:** allow them for `COMPLETED` bookings.
+- **Reviews:** see [eligibility and deadlines](reviews.md) for completed bookings.
 
 ## Known limitations
 

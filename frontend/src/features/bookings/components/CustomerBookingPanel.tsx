@@ -1,3 +1,4 @@
+import { WorkerRating } from '@/features/reviews/Reputation';
 import { ChatServiceLink } from '@/features/chat/ChatLinks';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -334,6 +335,7 @@ export function CustomerBookingPanel({
               />
               <div className="grid min-w-0 gap-0.5">
                 <p className="font-bold wrap-anywhere">{worker.displayName}</p>
+                {worker.publicProfile && <WorkerRating id={worker.profileId} />}
                 <p className="text-sm text-muted-foreground">
                   {worker.verified ? 'Đã xác minh' : 'Chưa xác minh'}
                   {worker.yearsOfExperience !== null &&
