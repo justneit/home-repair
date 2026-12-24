@@ -61,6 +61,9 @@ describe('Tin nhắn và thông báo', () => {
     renderApp('/customer/messages?conversation=7');
 
     expect(await screen.findByText('Cuộc trò chuyện chỉ có thể xem')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('navigation', { name: 'Điều hướng tài khoản' }),
+    ).not.toBeInTheDocument();
     expect(screen.getByText('Thợ đã rút báo giá.')).toBeInTheDocument();
     expect(screen.getByText('Tôi sẽ kiểm tra vòi nước.')).toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: 'Nội dung tin nhắn' })).not.toBeInTheDocument();
@@ -97,7 +100,7 @@ describe('Tin nhắn và thông báo', () => {
       read = true;
       return { status: 204 };
     });
-    renderApp('/customer/notifications');
+    renderApp('/customer/settings');
     fireEvent.click(await screen.findByRole('button', { name: 'Thông báo, 1 chưa đọc' }));
     const menu = within(await screen.findByRole('region', { name: 'Thông báo gần đây' }));
     expect(await menu.findByText('Có báo giá mới')).toBeInTheDocument();
@@ -106,5 +109,11 @@ describe('Tin nhắn và thông báo', () => {
     await waitFor(() =>
       expect(menu.queryByRole('button', { name: 'Đánh dấu đã đọc' })).not.toBeInTheDocument(),
     );
+    fireEvent.click(menu.getByRole('link', { name: 'Xem toàn bộ thông báo' }));
+    expect(await screen.findByRole('group', { name: 'Lọc thông báo' })).toBeInTheDocument();
+    expect(await screen.findByText('Có báo giá mới')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('navigation', { name: 'Điều hướng tài khoản' }),
+    ).not.toBeInTheDocument();
   });
 });

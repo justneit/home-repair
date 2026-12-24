@@ -129,7 +129,7 @@ describe('route guards and session lifecycle', () => {
     fireEvent.click(menu);
     fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }));
 
-    expect(await screen.findByRole('heading', { name: /Việc nhà khó/ })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /Nhà có vấn đề/ })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
     expect(authApi.logout).toHaveBeenCalledTimes(1);
     expect(authStore.getState()).toEqual({ status: 'unauthenticated', user: null });
@@ -140,7 +140,7 @@ describe('route guards and session lifecycle', () => {
   it('redirects the legacy customer route to the marketplace', async () => {
     vi.mocked(authApi.refresh).mockResolvedValue(makeAuthResponse('CUSTOMER'));
     const { router } = renderApp('/customer');
-    expect(await screen.findByRole('heading', { name: /Việc nhà khó/ })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /Nhà có vấn đề/ })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
   });
 

@@ -5,7 +5,7 @@ import { createRequestLink } from '@/features/service-requests/request-routes';
 
 export const landingNav = [
   { to: '/services', label: 'Dịch vụ' },
-  { to: '/#cach-hoat-dong', label: 'Cách hoạt động' },
+  { to: '/how-it-works', label: 'Cách hoạt động' },
   { to: '/#ve-homivo', label: 'Về Homivo' },
 ];
 

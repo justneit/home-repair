@@ -1,7 +1,7 @@
 import { ReviewsPage } from '@/pages/ReviewsPage';
 import { WorkerDirectory } from '@/features/reviews/Reputation';
 import { PageHeader } from '@/components/PageHeader';
-import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
+import { createBrowserRouter, Navigate, Outlet, type RouteObject } from 'react-router';
 import { AdminDashboardLayout } from '@/app/layouts/AdminDashboardLayout';
 import { CustomerAccountLayout } from '@/app/layouts/CustomerAccountLayout';
 import { PublicLayout } from '@/app/layouts/PublicLayout';
@@ -49,6 +49,7 @@ import { NotFoundPage } from '@/pages/errors/NotFoundPage';
 import { HomePage } from '@/pages/HomePage';
 import { MarketplacePage } from '@/pages/marketplace/MarketplacePage';
 import { PublicWorkerProfilePage } from '@/pages/marketplace/PublicWorkerProfilePage';
+import { HowItWorksPage } from '@/pages/marketplace/HowItWorksPage';
 import { ServicesPage } from '@/pages/marketplace/ServicesPage';
 import { WorkerBookingDetailPage } from '@/pages/worker/bookings/WorkerBookingDetailPage';
 import { WorkerBookingsPage } from '@/pages/worker/bookings/WorkerBookingsPage';
@@ -69,8 +70,6 @@ import { MessagesPage } from '@/pages/communication/MessagesPage';
 import { NotificationsPage } from '@/pages/communication/NotificationsPage';
 
 const customerAccountPages: Record<string, React.ReactNode> = {
-  [CUSTOMER_PAGES.messages.to]: <MessagesPage />,
-  [CUSTOMER_PAGES.notifications.to]: <NotificationsPage />,
   [CUSTOMER_PAGES.profile.to]: <CustomerProfilePage />,
   [CUSTOMER_PAGES.addresses.to]: <CustomerAddressesPage />,
   [CUSTOMER_PAGES.reviews.to]: <ReviewsPage scope="customer" />,
@@ -85,6 +84,7 @@ export const routes: RouteObject[] = [
     children: [
       { path: '/', element: <HomePage /> },
       { path: '/services', element: <ServicesPage /> },
+      { path: '/how-it-works', element: <HowItWorksPage /> },
       {
         path: '/services/:slug',
         element: (
@@ -126,7 +126,12 @@ export const routes: RouteObject[] = [
       {
         element: <CustomerAccountLayout />,
         children: Object.values(CUSTOMER_PAGES)
-          .filter((page) => page !== CUSTOMER_PAGES.requests)
+          .filter(
+            (page) =>
+              page !== CUSTOMER_PAGES.requests &&
+              page !== CUSTOMER_PAGES.messages &&
+              page !== CUSTOMER_PAGES.notifications,
+          )
           .map(({ to, label }): RouteObject => ({
             path: to,
             element: customerAccountPages[to] ?? <CustomerAccountPage title={label} />,
@@ -139,6 +144,17 @@ export const routes: RouteObject[] = [
       {
         element: <PublicLayout />,
         children: [
+          {
+            element: (
+              <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6 sm:py-12">
+                <Outlet />
+              </div>
+            ),
+            children: [
+              { path: CUSTOMER_PAGES.messages.to, element: <MessagesPage /> },
+              { path: CUSTOMER_PAGES.notifications.to, element: <NotificationsPage /> },
+            ],
+          },
           { path: CUSTOMER_PAGES.requests.to, element: <ServiceRequestsPage /> },
           { path: '/customer/requests/:id', element: <ServiceRequestDetailPage /> },
           { path: '/customer/requests/:id/edit', element: <EditServiceRequestPage /> },

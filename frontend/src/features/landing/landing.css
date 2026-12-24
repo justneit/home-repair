@@ -1,10 +1,28 @@
+@reference "../../styles/index.css";
+
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
+    .benefits-backdrop {
+      view-timeline-name: --benefits;
+    }
+
+    .benefits-circle {
+      animation: benefits-slide-in linear both;
+      animation-timeline: --benefits;
+      animation-range: entry 25% cover 55%;
+    }
+
     [data-reveal] {
       animation: homivo-reveal linear both;
       animation-timeline: view();
       animation-range: entry 0% entry 32%;
     }
+  }
+}
+
+@keyframes benefits-slide-in {
+  from {
+    transform: translateX(55%);
   }
 }
 
@@ -17,5 +35,71 @@
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Each column contains two identical sets. Move one set in eight seconds per photo. */
+  .worker-photo-column {
+    animation: worker-photos 24s linear infinite;
+  }
+
+  .worker-photo-column:nth-child(2) {
+    animation-duration: 32s;
+    animation-direction: reverse;
+  }
+}
+
+@keyframes worker-photos {
+  to {
+    transform: translateY(-100%);
+  }
+}
+
+/* Keep the platform picker on browsers without customizable selects. */
+@supports (appearance: base-select) {
+  .landing-category,
+  .landing-category::picker(select) {
+    appearance: base-select;
+  }
+
+  .landing-category::picker-icon {
+    display: none;
+  }
+
+  .landing-category:open {
+    @apply border-primary ring-3 ring-ring/15;
+  }
+
+  .landing-category:open + svg {
+    rotate: 180deg;
+  }
+
+  .landing-category::picker(select) {
+    @apply my-2 max-h-[min(27rem,50svh)] rounded-2xl border border-border bg-card p-2 text-primary shadow-xl shadow-primary/15;
+  }
+
+  .landing-category option:not([hidden]) {
+    @apply flex min-h-12 cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-base;
+  }
+
+  .landing-category option::checkmark {
+    @apply order-last ml-auto font-bold;
+  }
+
+  .landing-category option:hover {
+    @apply bg-secondary;
+  }
+
+  .landing-category option:focus-visible {
+    @apply outline-2 -outline-offset-2 outline-ring;
+  }
+
+  .landing-category option:checked {
+    @apply bg-highlight/35 font-semibold;
+  }
+
+  .landing-category option:checked svg {
+    @apply bg-highlight;
   }
 }

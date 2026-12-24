@@ -1,5 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, Loader2 } from 'lucide-react';
+import {
+  AlertCircle,
+  Loader2,
+  MapPin,
+  UserRound,
+  BriefcaseBusiness,
+  ArrowUpRight,
+} from 'lucide-react';
 import { useEffect } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -11,9 +18,9 @@ import {
   verificationKeys,
   workerVerificationApi,
 } from '@/features/worker-verification/api/worker-verification-api';
-import { ProtectedDocument } from '@/features/worker-verification/components/ProtectedDocument';
+import { BlobImage } from '@/components/BlobImage';
+import { Link } from 'react-router';
 import { VerificationStatusBadge } from '@/features/worker-verification/components/VerificationStatusBadge';
-import { formatDateTime } from '@/features/worker-verification/lib/labels';
 
 /** The approved worker's professional profile (an approved-only backend endpoint). */
 export function WorkerProfileCard() {
@@ -34,14 +41,28 @@ export function WorkerProfileCard() {
     }
   }, [verificationRequired]);
 
+  const profile = query.data;
+  const photoId = profile?.profilePhotoDocumentId;
+  const photo = useQuery({
+    queryKey: ['worker-document', 'mine', photoId],
+    queryFn: () => workerVerificationApi.getMyDocument(photoId!),
+    enabled: photoId != null,
+    staleTime: Infinity,
+  });
+
   return (
-    <Card>
+    <Card className="min-w-0 gap-4">
       <CardHeader>
-        <div className="flex flex-wrap items-center gap-3">
-          <CardTitle as="h2" className="text-xl">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle as="h2" className="text-lg">
             Hồ sơ nghề nghiệp
           </CardTitle>
-          {query.data && <VerificationStatusBadge status={query.data.verificationStatus} />}
+          <Link
+            to="/worker/profile"
+            className="inline-flex min-h-10 items-center gap-1 rounded-lg text-sm font-semibold text-primary hover:underline"
+          >
+            Xem hồ sơ <ArrowUpRight aria-hidden="true" className="size-4" />
+          </Link>
         </div>
       </CardHeader>
       <CardContent>
@@ -57,46 +78,44 @@ export function WorkerProfileCard() {
             <p>{getErrorMessage(query.error)}</p>
           </Alert>
         )}
-        {query.data && (
-          <div className="grid gap-6 sm:grid-cols-[10rem_1fr]">
-            {query.data.profilePhotoDocumentId !== null && (
-              <ProtectedDocument
-                document={{
-                  id: query.data.profilePhotoDocumentId,
-                  type: 'PROFILE_PHOTO',
-                  contentType: 'image/*',
-                  sizeBytes: 0,
-                  originalFilename: '',
-                }}
-                loader={{ scope: 'mine', load: workerVerificationApi.getMyDocument }}
-              />
-            )}
-            <dl className="grid content-start gap-4 text-sm">
-              <div>
-                <dt className="text-muted-foreground">Danh mục dịch vụ</dt>
-                <dd className="mt-1 flex flex-wrap gap-1.5">
-                  {query.data.serviceCategories.map((category) => (
-                    <Badge key={category.id} variant="outline">
-                      {category.name}
-                    </Badge>
-                  ))}
-                </dd>
+        {profile && (
+          <div className="grid gap-4 text-sm">
+            <div className="flex items-center gap-3">
+              <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-full bg-secondary">
+                {photo.data ? (
+                  <BlobImage
+                    blob={photo.data}
+                    alt={profile.fullName}
+                    className="size-full object-cover"
+                  />
+                ) : (
+                  <UserRound aria-hidden="true" />
+                )}
               </div>
-              <div>
-                <dt className="text-muted-foreground">Kinh nghiệm · Khu vực</dt>
-                <dd className="font-medium">
-                  {query.data.yearsOfExperience} năm · {query.data.serviceAreas.join(', ')}
-                </dd>
+              <div className="grid justify-items-start gap-1">
+                <p className="text-base font-bold wrap-anywhere">{profile.fullName}</p>
+                <VerificationStatusBadge status={profile.verificationStatus} />
               </div>
-              <div>
-                <dt className="text-muted-foreground">Giới thiệu</dt>
-                <dd className="break-words whitespace-pre-line">{query.data.introduction}</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">Được duyệt lúc</dt>
-                <dd>{formatDateTime(query.data.approvedAt)}</dd>
-              </div>
-            </dl>
+            </div>
+            <div className="grid gap-2">
+              <p className="flex items-center gap-2">
+                <BriefcaseBusiness className="size-4 shrink-0" aria-hidden="true" />
+                {profile.yearsOfExperience} năm kinh nghiệm
+              </p>
+              <p className="flex items-start gap-2">
+                <MapPin className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                <span className="line-clamp-2 wrap-anywhere">
+                  {profile.serviceAreas.join(', ') || 'Chưa cập nhật khu vực'}
+                </span>
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {profile.serviceCategories.map((category) => (
+                <Badge key={category.id} variant="outline">
+                  {category.name}
+                </Badge>
+              ))}
+            </div>
           </div>
         )}
       </CardContent>

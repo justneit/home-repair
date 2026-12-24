@@ -52,6 +52,16 @@ const SUGGESTIONS: [RegExp, string[]][] = [
     /mộc|nội thất/u,
     ['Cửa tủ bị lệch', 'Ngăn kéo bị hỏng', 'Lắp ráp đồ nội thất', 'Cửa gỗ khó đóng'],
   ],
+  [
+    /khoan|lắp đặt/u,
+    [
+      'Lắp giá treo tivi',
+      'Lắp kệ treo tường',
+      'Lắp thanh treo rèm',
+      'Treo gương hoặc tranh',
+      'Lắp giàn phơi quần áo',
+    ],
+  ],
 ];
 
 const GENERAL = ['Sửa chữa nhỏ trong nhà', 'Lắp đặt thiết bị', 'Cần kiểm tra và tư vấn'];

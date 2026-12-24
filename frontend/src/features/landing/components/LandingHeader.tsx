@@ -11,7 +11,11 @@ import { CUSTOMER_PAGES } from '@/features/customer/customer-routes';
 import { accountLink, landingNav } from '@/features/landing/landing-links';
 import { cn } from '@/lib/utils';
 
-const customerNav = [landingNav[0], { to: CUSTOMER_PAGES.requests.to, label: 'Yêu cầu của tôi' }];
+const customerNav = [
+  landingNav[0],
+  landingNav[1],
+  { to: CUSTOMER_PAGES.requests.to, label: 'Yêu cầu của tôi' },
+];
 
 export function LandingHeader() {
   const { user, status } = useAuth();

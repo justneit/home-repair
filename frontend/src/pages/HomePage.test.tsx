@@ -36,7 +36,7 @@ describe('HomePage', () => {
     const header = within(screen.getByRole('banner'));
     expect(header.getByRole('link', { name: 'Homivo' })).toHaveAttribute('href', '/');
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-      'Việc nhà khó, có Homivo lo.',
+      'Nhà có vấn đề, Homivo có giải pháp.',
     );
     expect(await header.findByRole('link', { name: 'Đăng nhập' })).toHaveAttribute(
       'href',
@@ -45,17 +45,63 @@ describe('HomePage', () => {
     expect(header.getByRole('link', { name: 'Đăng ký' })).toHaveAttribute('href', '/register');
   });
 
+  it('updates the desktop screenshot when a benefit is selected', async () => {
+    renderApp('/');
+    const section = within(
+      await screen.findByRole('region', { name: 'An tâm sửa nhà cùng Homivo' }),
+    );
+    expect(section.getByRole('img')).toHaveAttribute('src', '/images/homivo-schedule.webp');
+    fireEvent.click(section.getByRole('button', { name: /Tìm đúng thợ/ }));
+    expect(section.getByRole('img')).toHaveAttribute('src', '/images/homivo-profile.webp');
+    fireEvent.click(section.getByRole('button', { name: /Rõ chi phí/ }));
+    expect(section.getByRole('img')).toHaveAttribute('src', '/images/homivo-quote.webp');
+    expect(section.getByRole('button', { pressed: true })).toHaveTextContent('Rõ chi phí');
+  });
+
+  it('opens the Homivo guide from the header and links to the request form', async () => {
+    const { router } = renderApp('/');
+    const header = within(screen.getByRole('banner'));
+    fireEvent.click(header.getByRole('link', { name: 'Cách hoạt động' }));
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Gửi yêu cầu. Nhận báo giá. Chọn thợ.',
+      }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/how-it-works');
+    expect(screen.queryByText('Câu hỏi thường gặp')).not.toBeInTheDocument();
+    expect(screen.queryByText('Ba bước sửa chữa tại nhà')).not.toBeInTheDocument();
+    const main = within(screen.getByRole('main'));
+    const guide = within(main.getByRole('list', { name: 'Các bước sửa chữa trên Homivo' }));
+    expect(guide.getAllByRole('listitem')).toHaveLength(3);
+    const support = within(
+      main.getByRole('region', { name: 'An tâm vì đã có chúng tôi đồng hành' }),
+    );
+    expect(support.getByRole('link', { name: 'Vì sao chọn Homivo?' })).toHaveAttribute(
+      'href',
+      '/#ve-homivo',
+    );
+    const reviews = within(main.getByRole('region', { name: 'Điểm số và nhận xét' }));
+    expect(reviews.getByRole('link', { name: 'Bắt đầu miễn phí' })).toHaveAttribute(
+      'href',
+      '/customer/requests/new',
+    );
+    expect(main.getByRole('link', { name: 'Gửi yêu cầu miễn phí' })).toHaveAttribute(
+      'href',
+      '/customer/requests/new',
+    );
+  });
+
   it('starts a request for the chosen service from the hero form and the category cards', async () => {
     const { router } = renderApp('/');
     expect(screen.getByText('Đang tải danh mục dịch vụ…')).toBeInTheDocument();
-    expect(await screen.findByRole('link', { name: /Sửa chữa đường nước/ })).toHaveAttribute(
-      'href',
-      '/customer/requests/new?category=1',
-    );
+    const card = await screen.findByRole('link', { name: /Sửa chữa đường nước/ });
+    expect(card).toHaveAttribute('href', '/customer/requests/new?category=1');
+    expect(within(card).getByText('Gửi yêu cầu')).toBeInTheDocument();
 
-    const form = within(screen.getByRole('form', { name: 'Đăng yêu cầu sửa chữa' }));
-    fireEvent.change(form.getByLabelText('Bạn cần sửa gì?'), { target: { value: '1' } });
-    fireEvent.click(form.getByRole('button', { name: 'Đăng yêu cầu miễn phí' }));
+    const form = within(screen.getByRole('form', { name: 'Gửi yêu cầu sửa chữa' }));
+    fireEvent.change(form.getByLabelText('Bạn đang cần sửa chữa gì?'), { target: { value: '1' } });
+    fireEvent.click(form.getByRole('button', { name: 'Gửi yêu cầu sửa chữa miễn phí' }));
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Đăng yêu cầu sửa chữa' }),
     ).toBeInTheDocument();
@@ -65,7 +111,7 @@ describe('HomePage', () => {
 
   it('lets guests start a request from the final CTA', async () => {
     const { router } = renderApp('/');
-    fireEvent.click(screen.getByRole('link', { name: 'Đăng yêu cầu sửa chữa' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Gửi yêu cầu sửa chữa' }));
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Đăng yêu cầu sửa chữa' }),
     ).toBeInTheDocument();
@@ -78,6 +124,10 @@ describe('HomePage', () => {
     const header = within(screen.getByRole('banner'));
     const trigger = await header.findByRole('button', { name: 'Tài khoản của Nguyen Van A' });
     expect(trigger).toHaveTextContent('NA');
+    expect(header.getByRole('link', { name: 'Cách hoạt động' })).toHaveAttribute(
+      'href',
+      '/how-it-works',
+    );
     expect(header.queryByRole('link', { name: 'Đăng nhập' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Đăng ký làm thợ' })).not.toBeInTheDocument();
     expect(header.getByRole('link', { name: 'Tin nhắn' })).toHaveAttribute(
@@ -132,15 +182,20 @@ describe('HomePage', () => {
     expect(trigger).toHaveTextContent('ĐA');
   });
 
-  it('links active services to requests and opens worker discovery', async () => {
-    const { router } = renderApp('/services');
+  it('links active services to requests without worker discovery', async () => {
+    renderApp('/services');
     expect(await screen.findByRole('link', { name: new RegExp(category.name) })).toHaveAttribute(
       'href',
       '/customer/requests/new?category=1',
     );
-    fireEvent.click(screen.getByRole('link', { name: 'Tìm thợ' }));
-    await waitFor(() => expect(router.state.location.pathname).toBe('/workers'));
-    expect(screen.getByRole('heading', { name: 'Tìm thợ sửa chữa' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Chi phí và thanh toán' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Khu vực phục vụ' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Thợ đã xác minh' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Tìm thợ' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Gửi yêu cầu' })).toHaveAttribute(
+      'href',
+      '/customer/requests/new',
+    );
   });
 
   it('allows retrying a failed category request and handles an empty result', async () => {

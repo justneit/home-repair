@@ -7,7 +7,6 @@ import { useAuth } from '@/features/auth/hooks/useAuth';
 import { getRoleHome } from '@/features/auth/lib/role-routes';
 import { AccountLoading } from '@/features/customer/components/AccountFeedback';
 import { ServiceRequestWizard } from '@/features/service-requests/components/ServiceRequestWizard';
-import { REQUEST_ROUTES } from '@/features/service-requests/request-routes';
 
 /** Public: guests can describe their need; publishing requires a customer account. */
 export function NewServiceRequestPage() {
@@ -28,13 +27,6 @@ export function NewServiceRequestPage() {
         eyebrow="Miễn phí, không cần thanh toán trước"
         title="Đăng yêu cầu sửa chữa"
         description="Mô tả việc cần sửa trong vài bước ngắn. Thông tin của bạn được lưu nháp trong lúc điền."
-        actions={
-          user?.role === 'CUSTOMER' && (
-            <Link to={REQUEST_ROUTES.list} className={buttonVariants({ variant: 'outline' })}>
-              Yêu cầu của tôi
-            </Link>
-          )
-        }
       />
       <Card>
         <CardContent>
