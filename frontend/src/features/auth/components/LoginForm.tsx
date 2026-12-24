@@ -1,11 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
-import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
+import { AlertCircle, ArrowRight, CheckCircle2, Loader2 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { Link, useLocation } from 'react-router';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { FormField } from '@/features/auth/components/FormField';
 import { GoogleSignIn } from '@/features/auth/components/GoogleSignIn';
@@ -43,13 +43,13 @@ export function LoginForm() {
   });
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-3xl">Đăng nhập</CardTitle>
+    <>
+      <CardHeader className="mb-6 px-0 text-center">
+        <CardTitle className="text-3xl font-extrabold text-primary">Đăng nhập</CardTitle>
         <CardDescription>Chào mừng bạn quay lại Homivo.</CardDescription>
       </CardHeader>
-      <CardContent className="grid gap-5">
-        <form noValidate onSubmit={onSubmit} className="grid gap-5">
+      <CardContent className="grid grid-cols-1 gap-5 px-0">
+        <form noValidate onSubmit={onSubmit} className="grid gap-4">
           {state.registered && !mutation.isError && (
             <Alert variant="success" role="status">
               <CheckCircle2 aria-hidden="true" />
@@ -87,13 +87,15 @@ export function LoginForm() {
             <PasswordInput
               {...fieldA11y('password', errors.password?.message)}
               autoComplete="current-password"
+              placeholder="Nhập mật khẩu"
               {...register('password')}
             />
           </FormField>
 
-          <Button type="submit" size="lg" disabled={mutation.isPending}>
+          <Button type="submit" size="lg" className="mt-1" disabled={mutation.isPending}>
             {mutation.isPending && <Loader2 className="animate-spin" aria-hidden="true" />}
             {mutation.isPending ? 'Đang đăng nhập...' : 'Đăng nhập'}
+            {!mutation.isPending && <ArrowRight aria-hidden="true" />}
           </Button>
         </form>
 
@@ -104,12 +106,12 @@ export function LoginForm() {
           <Link
             to="/register"
             state={{ from: state.from }}
-            className="font-medium text-foreground underline underline-offset-4"
+            className="font-semibold text-success-strong underline-offset-4 hover:underline"
           >
             Đăng ký ngay
           </Link>
         </p>
       </CardContent>
-    </Card>
+    </>
   );
 }

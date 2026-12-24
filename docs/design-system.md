@@ -127,7 +127,7 @@ Always reuse these; don't restyle them per page.
 | `PageHeader`                                       | Every signed-in page starts with it: optional `eyebrow`, `title` (the page `h1`), `description`, `actions`.                                                                                                                                                                           |
 | `IconTile`                                         | Lucide icon on a rounded square. `tone`: `default` (pale forest), `primary` (forest + lime icon), `highlight` (lime). `size`: `default`, `lg`.                                                                                                                                        |
 
-Selectable cards (radio/checkbox styled as cards, e.g. `RoleOption`, `ServiceCategoryPicker`): white card,
+Selectable cards (radio/checkbox styled as cards, e.g. `ServiceCategoryPicker`): white card,
 `rounded-xl/2xl`, `hover:border-primary/40`, selected = `has-checked:border-primary has-checked:bg-highlight/20`,
 focus = `has-focus-visible:ring-[3px] has-focus-visible:ring-ring/40`. Keep the native input (`sr-only`) so
 keyboard behaviour stays native.

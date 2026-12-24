@@ -245,6 +245,28 @@ class WorkerVerificationIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void registrationAreasAreAvailableToGuestsAndBecomeMatchableOnApproval() {
+      var catalogue = mvc.get().uri("/api/v1/service-areas").exchange();
+      assertThat(catalogue).hasStatusOk();
+      assertThat(catalogue)
+          .bodyJson()
+          .extractingPath("$[?(@.wardCode == '20341')].name")
+          .asList()
+          .containsExactly("Phường Tam Kỳ, Thành phố Đà Nẵng");
+      String data =
+          registrationJson(WORKER_EMAIL, WORKER_PHONE, electricalId)
+              .replace("Quận 1", "Phường Tam Kỳ, Thành phố Đà Nẵng")
+              .replace("Quận 3", "Thành phố Hà Nội");
+      assertThat(registerWorker(data, false)).hasStatus(HttpStatus.CREATED);
+      assertThat(adminPost(currentApplicationId(), "approve", null)).hasStatusOk();
+      assertThat(
+              jdbc.queryForList(
+                  "SELECT CONCAT(province_code, ':', ward_code) FROM worker_service_areas",
+                  String.class))
+          .containsExactlyInAnyOrder("48:20341", "01:");
+    }
+
+    @Test
     void approvalTakesEffectWithoutANewAccessToken() {
       String workerToken = registerAndLogin();
       long applicationId = currentApplicationId();

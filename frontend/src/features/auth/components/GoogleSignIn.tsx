@@ -43,7 +43,7 @@ export function GoogleSignIn({ text = 'signin_with' }: { text?: GoogleButtonText
   if (!clientId) return null;
 
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-1 gap-4">
       <div className="flex items-center gap-3 text-xs text-muted-foreground uppercase">
         <span className="h-px flex-1 bg-border" />
         hoặc
@@ -97,10 +97,23 @@ function GoogleButton({
   });
 
   useEffect(() => {
-    if (!ref.current) return;
-    renderGoogleButton(ref.current, clientId, text, (credential) =>
-      callback.current(credential),
-    ).catch(() => setFailed(true));
+    const element = ref.current;
+    if (!element) return;
+    // Google's iframe uses the container width measured at render time.
+    let width = 0;
+    function render(container: HTMLDivElement) {
+      width = container.clientWidth;
+      renderGoogleButton(container, clientId, text, (credential) =>
+        callback.current(credential),
+      ).catch(() => setFailed(true));
+    }
+    render(element);
+    if (!window.ResizeObserver) return;
+    const observer = new ResizeObserver(() => {
+      if (element.clientWidth !== width) render(element);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
   }, [clientId, text]);
 
   if (failed) {

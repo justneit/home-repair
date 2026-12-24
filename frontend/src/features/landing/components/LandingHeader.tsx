@@ -11,6 +11,8 @@ import { CUSTOMER_PAGES } from '@/features/customer/customer-routes';
 import { accountLink, landingNav } from '@/features/landing/landing-links';
 import { cn } from '@/lib/utils';
 
+const guestLink = cn(buttonVariants({ variant: 'ghost' }), 'px-3');
+
 const customerNav = [
   landingNav[0],
   landingNav[1],
@@ -45,11 +47,17 @@ export function LandingHeader() {
       </Link>
     ) : (
       <>
-        <Link to="/login" className={buttonVariants({ variant: 'ghost' })}>
+        <Link to="/register" className={guestLink}>
+          Đăng ký
+        </Link>
+        <Link to="/login" className={guestLink}>
           Đăng nhập
         </Link>
-        <Link to="/register" className={buttonVariants()}>
-          Đăng ký
+        <Link
+          to="/become-worker"
+          className={cn(buttonVariants({ variant: 'secondary' }), 'text-success')}
+        >
+          Trở thành thợ
         </Link>
       </>
     );

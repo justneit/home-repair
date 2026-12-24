@@ -25,7 +25,7 @@ type AppShellProps =
     }
   | {
       children: ReactNode;
-      marketplace: { header: ReactNode; footer: ReactNode };
+      marketplace: { header: ReactNode; footer: ReactNode; className?: string };
       sidebar?: never;
     };
 
@@ -38,6 +38,7 @@ export function AppShell(props: AppShellProps) {
     <div
       className={cn(
         'flex min-h-svh flex-col bg-background',
+        marketplace?.className,
         sidebar && 'lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start',
       )}
     >

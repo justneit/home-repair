@@ -73,7 +73,7 @@ export function WorkerRegistrationWizard() {
   const [codeSent, setCodeSent] = useState<EmailCodeSent | null>(null);
   const [verified, setVerified] = useState<{ email: string; token: string } | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const firstRender = useRef(true);
+  const previousStep = useRef(step);
 
   const methods = useForm<WorkerRegistrationInput, unknown, WorkerRegistrationValues>({
     resolver: zodResolver(workerRegistrationSchema),
@@ -100,10 +100,8 @@ export function WorkerRegistrationWizard() {
 
   // Move focus to the new step's heading so screen reader and keyboard users follow along.
   useEffect(() => {
-    if (firstRender.current) {
-      firstRender.current = false;
-      return;
-    }
+    if (previousStep.current === step) return;
+    previousStep.current = step;
     headingRef.current?.focus();
   }, [step]);
 

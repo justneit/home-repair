@@ -47,14 +47,18 @@ UNVERIFIED ──submit──► PENDING ──approve──► APPROVED ──r
 
 ## Workflows
 
-### Worker registration (frontend `/register` → "Thợ sửa chữa")
+### Worker registration (frontend `/become-worker` → "Trở thành thợ")
 
 1. **Account**: full name, email, phone, password + confirmation. Leaving this step emails a
    6-digit code that must be entered before step 2 (see
    [email-and-google-login.md](email-and-google-login.md)); the resulting token is sent with the
    final submission.
 2. **Professional**: service categories (loaded from the API, multiple), years of experience
-   (0–60), introduction (30–2000 chars), service areas (1–10 free-text entries).
+   (0–60), introduction (30–2000 chars), service areas (1–10 provinces or wards).
+   Search accepts Vietnamese with or without diacritics. The form sends the exact catalogue
+   labels in `serviceAreas`, preserving the existing string-array contract. On approval, if the
+   profile has no structured areas, exact matches populate `worker_service_areas` for job matching.
+   A province covers all its wards. Unmatched legacy text stays on the application only.
 3. **Identity**: date of birth (≥ 18 years, Vietnam time), residential address, profile photo,
    CCCD front, CCCD back, portrait photo (required, JPEG/PNG/WEBP), certificates (optional, up to 5,
    JPEG/PNG/WEBP/PDF). Max 5 MB per file.
@@ -116,6 +120,7 @@ All errors use the standard `ErrorResponse`. Multipart requests send a JSON part
 
 | Method & path | Access | Purpose |
 | --- | --- | --- |
+| `GET /api/v1/service-areas` | Public | Province and ward catalogue for registration (provinceCode, wardCode, name) |
 | `GET /api/v1/service-categories` | Public | Active categories in display order |
 | `POST /api/v1/auth/register/worker` | Public, trusted `Origin` | Register worker + first application (201) |
 | `GET /api/v1/worker/verification` | WORKER (any status) | Status, `canSubmit`, current application, history |
@@ -186,7 +191,8 @@ Swagger UI (dev profile) documents all endpoints, including the multipart encodi
 
 | Route | Access |
 | --- | --- |
-| `/register` | Guests; choosing "Thợ sửa chữa" shows the 4-step wizard |
+| `/register` | Guest customer registration |
+| `/become-worker` | Guest worker registration with the 4-step wizard |
 | `/worker/verification`, `/worker/profile` | WORKER, any verification status |
 | `/workers/:id` | Public for active, approved workers |
 | `/worker` | WORKER with `APPROVED` status (others are redirected to `/worker/verification`) |

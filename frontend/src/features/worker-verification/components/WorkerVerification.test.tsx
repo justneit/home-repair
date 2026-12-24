@@ -90,6 +90,7 @@ function signInWorker(status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'REVOKED' | 
 describe('worker verification', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.mocked(workerVerificationApi.listAreas).mockResolvedValue([]);
     authStore.reset();
     vi.mocked(authApi.me).mockImplementation(() => new Promise(() => {}));
     vi.mocked(workerVerificationApi.getMyDocument).mockResolvedValue(new Blob(['x']));

@@ -102,7 +102,7 @@ export function WorkerRecruitment() {
             </p>
           ) : (
             <Link
-              to={isWorker ? '/worker/verification' : '/register?role=worker'}
+              to={isWorker ? '/worker/verification' : '/become-worker'}
               className={buttonVariants({
                 variant: 'highlight',
                 size: 'lg',

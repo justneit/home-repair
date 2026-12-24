@@ -34,6 +34,7 @@ import { AdminServiceCategoriesPage } from '@/pages/admin/AdminServiceCategories
 import { AdminWorkerVerificationDetailPage } from '@/pages/admin/AdminWorkerVerificationDetailPage';
 import { AdminWorkerVerificationsPage } from '@/pages/admin/AdminWorkerVerificationsPage';
 import { LoginPage } from '@/pages/auth/LoginPage';
+import { BecomeWorkerPage } from '@/pages/auth/BecomeWorkerPage';
 import { RegisterPage } from '@/pages/auth/RegisterPage';
 import { CustomerAccountPage } from '@/pages/customer/CustomerAccountPage';
 import { CustomerAddressesPage } from '@/pages/customer/CustomerAddressesPage';
@@ -117,6 +118,7 @@ export const routes: RouteObject[] = [
     children: [
       { path: '/login', element: <LoginPage /> },
       { path: '/register', element: <RegisterPage /> },
+      { path: '/become-worker', element: <BecomeWorkerPage /> },
     ],
   },
   {

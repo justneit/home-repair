@@ -128,7 +128,7 @@ truy cập, trạng thái cuộc trò chuyện và các sự kiện gửi thông
 | Route | Access |
 | --- | --- |
 | `/` | Public |
-| `/login`, `/register` | Guests (signed-in users are redirected to their role page) |
+| `/login`, `/register`, `/become-worker` | Guests (signed-in users are redirected to their role page) |
 | `/customer` | CUSTOMER |
 | `/worker/verification`, `/worker/profile` | WORKER (any verification status) |
 | `/workers/:id` | Public for active, approved workers |
