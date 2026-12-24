@@ -144,6 +144,13 @@ export function NotificationBell({
   );
 }
 
+export function RecentNotifications() {
+  const query = useNotifications('ALL');
+  const mark = useMarkRead();
+  const rows = query.data?.pages[0]?.items.slice(0, 3) ?? [];
+  return <NoticeList query={query} mark={mark} rows={rows} compact />;
+}
+
 export function NotificationHistory() {
   const [filter, setFilter] = useState<Filter>('ALL');
   const query = useNotifications(filter);
@@ -197,11 +204,13 @@ function NoticeList({
   rows,
   mark,
   onNavigate,
+  compact,
 }: {
   query: ReturnType<typeof useNotifications>;
   rows: Notice[];
   mark: ReturnType<typeof useMarkRead>;
   onNavigate?: () => void;
+  compact?: boolean;
 }) {
   return (
     <>
@@ -246,7 +255,7 @@ function NoticeList({
                 <p className="text-xs text-muted-foreground">Chi tiết không còn khả dụng.</p>
               </div>
             )}
-            {!notice.readAt && (
+            {!notice.readAt && (!compact || !notice.destination) && (
               <Button
                 variant="ghost"
                 size="sm"

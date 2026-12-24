@@ -8,6 +8,8 @@ import { useAuth } from '@/features/auth/hooks/useAuth';
 import { newRequestLink } from '@/features/landing/landing-links';
 import { useActiveServiceCategories } from '@/features/service-categories/api/use-active-service-categories';
 import { ServiceCategoryGrid } from '@/features/service-categories/components/ServiceCategoryGrid';
+import { categoryIcon } from '@/features/service-categories/lib/category-icon';
+import { ServiceGallery } from './ServiceGallery';
 
 export function ServiceDiscovery() {
   const { user } = useAuth();
@@ -24,76 +26,84 @@ export function ServiceDiscovery() {
 
   return (
     <>
+      {/* Reserve the sticky header height (h-18 / lg:h-20) and its bottom border. */}
       <section
         aria-labelledby="landing-title"
-        className="mx-auto max-w-7xl px-5 pt-7 pb-12 sm:px-8 sm:pt-11 sm:pb-16 lg:px-10 lg:pt-9 lg:pb-20"
+        className="bg-linear-to-br from-success/10 via-info/5 to-card"
       >
-        <div className="grid gap-8 lg:grid-cols-[1fr_1.05fr] lg:items-center lg:gap-10 xl:gap-14">
-          <div>
-            <p className="mb-5 flex items-center gap-2.5 text-xs font-bold tracking-[0.13em] text-primary uppercase sm:text-sm">
-              <span aria-hidden="true" className="h-px w-7 bg-primary" />
-              Dịch vụ sửa chữa nhà cửa
-            </p>
+        <div className="mx-auto grid min-h-[calc(100svh-4.5rem-1px)] max-w-[90rem] gap-3 px-5 py-4 max-lg:grid-rows-[auto_1fr] sm:gap-6 sm:px-8 sm:py-6 lg:min-h-[calc(100svh-5rem-1px)] lg:grid-cols-[1.15fr_1fr] lg:items-center lg:gap-10 lg:px-10 lg:py-[4svh] xl:gap-14">
+          <div className="@container min-w-0">
             <h1
               id="landing-title"
-              className="text-[clamp(2.65rem,6vw,5rem)] leading-[1.07] font-bold tracking-[-0.065em] text-primary"
+              className="text-[clamp(1.75rem,10.2cqw,4.5rem)] leading-[1.18] font-bold tracking-[-0.055em] text-primary"
             >
-              Việc nhà khó,{' '}
-              <span className="inline-block rounded-xl bg-highlight px-2 pb-[0.09em] text-highlight-foreground sm:px-3">
-                có Homivo lo.
-              </span>
+              Nhà có vấn đề,{' '}
+              <span className="mt-[0.1em] block text-success">Homivo có giải pháp.</span>
             </h1>
-            <p className="mt-5 max-w-[32rem] text-base leading-relaxed text-muted-foreground sm:text-lg">
-              Từ điện nước đến nội thất, Homivo giúp bạn chọn đúng dịch vụ cho việc cần sửa.
+            <p className="mt-5 max-w-[39rem] text-base leading-relaxed text-primary/75 sm:text-xl">
+              Từ điện, nước đến nội thất và thiết bị gia dụng, Homivo kết nối bạn với thợ sửa chữa
+              phù hợp, nhanh chóng và đáng tin cậy.
             </p>
-            <p className="mt-2 max-w-[32rem] text-sm leading-relaxed text-muted-foreground">
-              Đăng yêu cầu miễn phí, không cần thanh toán trước.
+            <p className="mt-2 max-w-[39rem] text-sm leading-relaxed text-primary/75 sm:text-base">
+              Gửi yêu cầu hoàn toàn miễn phí – Chỉ thanh toán khi sử dụng dịch vụ.
             </p>
 
             <form
               onSubmit={handleStart}
-              aria-label="Đăng yêu cầu sửa chữa"
-              className="mt-6 grid gap-3 rounded-2xl border bg-card p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end sm:p-4"
+              aria-label="Gửi yêu cầu sửa chữa"
+              className="mt-7 grid max-w-lg gap-4 sm:mt-9 sm:gap-5"
             >
-              <div className="grid min-w-0 content-start gap-1.5">
-                <Label htmlFor="landing-category">Bạn cần sửa gì?</Label>
+              <div className="grid min-w-0 content-start gap-2.5 sm:gap-3">
+                <Label className="text-base leading-snug sm:text-lg" htmlFor="landing-category">
+                  Bạn đang cần sửa chữa gì?
+                </Label>
                 <NativeSelect
                   id="landing-category"
+                  className="landing-category h-12 items-center rounded-xl pl-4 text-primary sm:h-13 md:text-base"
                   value={selectedId}
                   disabled={items.length === 0}
                   onChange={(event) => setCategoryId(event.target.value)}
                 >
-                  <option value="">
+                  <option value="" hidden={!selectedId}>
                     {categories.isPending
                       ? 'Đang tải dịch vụ…'
                       : items.length
-                        ? 'Chọn dịch vụ'
+                        ? selectedId
+                          ? 'Bỏ chọn dịch vụ'
+                          : 'Chọn hạng mục dịch vụ'
                         : 'Chưa có lựa chọn'}
                   </option>
-                  {items.map(({ id, name }) => (
-                    <option key={id} value={id}>
-                      {name}
-                    </option>
-                  ))}
+                  {items.map(({ id, name }) => {
+                    const Icon = categoryIcon(name);
+                    return (
+                      <option key={id} value={id}>
+                        <Icon
+                          aria-hidden="true"
+                          className="size-8 shrink-0 rounded-lg bg-secondary p-1.5"
+                        />
+                        {name}
+                      </option>
+                    );
+                  })}
                 </NativeSelect>
               </div>
-              <Button type="submit" variant="highlight" size="lg" className="rounded-lg">
-                <ClipboardPenLine aria-hidden="true" /> Đăng yêu cầu miễn phí
+              <Button
+                type="submit"
+                variant="highlight"
+                size="lg"
+                className="h-auto min-h-13 rounded-xl px-3 py-3 text-sm whitespace-normal sm:min-h-14 sm:gap-3 sm:text-lg"
+              >
+                <ClipboardPenLine className="size-5" aria-hidden="true" /> Gửi yêu cầu sửa chữa miễn
+                phí
               </Button>
             </form>
-            <a
-              href="#dich-vu"
-              className="mt-3 inline-flex min-h-10 items-center rounded-sm text-sm font-semibold text-primary underline underline-offset-4 hover:no-underline"
-            >
-              Khám phá danh mục dịch vụ
-            </a>
           </div>
 
-          <div className="relative overflow-hidden rounded-3xl bg-secondary max-sm:aspect-[4/3] sm:max-lg:aspect-[16/10] lg:min-h-[34rem] lg:self-stretch">
+          <div className="relative min-h-32 overflow-hidden rounded-3xl bg-secondary shadow-xl shadow-primary/15 sm:min-h-[24svh] lg:min-h-[min(72svh,42rem)] lg:self-stretch">
             <img
               src="/images/homivo-hero.webp"
               srcSet="/images/homivo-hero-640.webp 640w, /images/homivo-hero.webp 1200w"
-              sizes="(min-width: 1280px) 590px, (min-width: 1024px) 50vw, (min-width: 640px) calc(100vw - 64px), calc(100vw - 40px)"
+              sizes="(min-width: 1440px) 607px, (min-width: 1024px) 46vw, (min-width: 640px) calc(100vw - 64px), calc(100vw - 40px)"
               width={1200}
               height={900}
               fetchPriority="high"
@@ -109,17 +119,20 @@ export function ServiceDiscovery() {
         aria-labelledby="service-title"
         className="scroll-mt-20 border-y bg-card"
       >
-        <div className="mx-auto max-w-7xl px-5 py-13 sm:px-8 sm:py-17 lg:px-10">
-          <div className="mb-7 grid gap-3 md:grid-cols-[1fr_minmax(16rem,25rem)] md:items-end">
-            <h2 id="service-title" className="text-3xl font-bold text-primary sm:text-4xl">
-              Bạn cần sửa gì hôm nay?
-            </h2>
-            <p className="max-w-lg text-base leading-relaxed text-muted-foreground md:justify-self-end">
-              Chọn một danh mục để bắt đầu đăng yêu cầu sửa chữa.
-            </p>
-          </div>
-
-          <ServiceCategoryGrid categories={categories} getHref={(id) => newRequestLink(user, id)} />
+        <div className="py-14 sm:py-20 lg:py-24">
+          <h2
+            id="service-title"
+            className="mb-8 px-5 text-center text-3xl leading-tight font-bold tracking-normal text-primary sm:mb-12 sm:text-4xl lg:mb-16 lg:text-5xl"
+          >
+            Hệ sinh thái dịch vụ <span className="block">cho gia đình cuộc sống thảnh thơi</span>
+          </h2>
+          {items.length ? (
+            <ServiceGallery items={items} getHref={(id) => newRequestLink(user, id)} />
+          ) : (
+            <div className="mx-auto max-w-7xl px-5">
+              <ServiceCategoryGrid categories={categories} />
+            </div>
+          )}
         </div>
       </section>
     </>

@@ -11,19 +11,26 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
-const categoryIcons: [RegExp, LucideIcon][] = [
-  [/gia dụng|tủ lạnh|máy giặt/u, Refrigerator],
-  [/máy lạnh|điều hòa/u, Snowflake],
-  [/điện/u, Zap],
-  [/nước|thông tắc/u, Droplets],
-  [/khóa/u, KeyRound],
-  [/sơn|chống thấm/u, PaintRoller],
-  [/mộc|nội thất/u, Armchair],
-  [/khoan|lắp đặt/u, Drill],
+const categories: [RegExp, LucideIcon, number][] = [
+  [/gia dụng|tủ lạnh|máy giặt/u, Refrigerator, 3],
+  [/máy lạnh|điều hòa/u, Snowflake, 2],
+  [/điện/u, Zap, 0],
+  [/nước|thông tắc/u, Droplets, 1],
+  [/khóa/u, KeyRound, 4],
+  [/sơn|chống thấm/u, PaintRoller, 5],
+  [/mộc|nội thất/u, Armchair, 6],
+  [/khoan|lắp đặt/u, Drill, 7],
 ];
 
+function matchCategory(name: string) {
+  return categories.find(([pattern]) => pattern.test(name.toLocaleLowerCase('vi')));
+}
+
 export function categoryIcon(name: string): LucideIcon {
-  return (
-    categoryIcons.find(([pattern]) => pattern.test(name.toLocaleLowerCase('vi')))?.[1] ?? LayoutGrid
-  );
+  return matchCategory(name)?.[1] ?? LayoutGrid;
+}
+
+/** Cell in the 4 × 2 photo sheet, numbered left to right. */
+export function categoryPhoto(name: string) {
+  return matchCategory(name)?.[2];
 }

@@ -18,8 +18,8 @@ export function AdminSidebar() {
       aria-label="Khu vực quản trị"
       className="border-b border-primary bg-primary px-4 text-primary-foreground lg:sticky lg:top-0 lg:flex lg:h-svh lg:flex-col lg:overflow-y-auto lg:border-r lg:border-b-0 lg:px-4 lg:pb-4"
     >
-      <div className="flex min-h-16 items-center justify-between gap-1 lg:min-h-14">
-        <BrandLogo to="/admin" inverted wordmarkOnly />
+      <div className="flex min-h-16 items-center justify-between gap-1 lg:mb-4 lg:min-h-18 lg:border-b lg:border-primary-foreground/15">
+        <BrandLogo to="/admin" inverted sidebar />
         <NotificationBell inverted sidebar />
         <Button
           variant="ghost"

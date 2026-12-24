@@ -1,10 +1,5 @@
-import { RoleHomePlaceholder } from '@/features/auth/components/RoleHomePlaceholder';
-import { WorkerProfileCard } from '@/features/worker-verification/components/WorkerProfileCard';
+import { Dashboard } from '@/features/worker-dashboard/Dashboard';
 
 export function WorkerHomePage() {
-  return (
-    <RoleHomePlaceholder description="Đây là khu vực dành cho thợ sửa chữa.">
-      <WorkerProfileCard />
-    </RoleHomePlaceholder>
-  );
+  return <Dashboard />;
 }

@@ -8,6 +8,8 @@ interface BrandLogoProps {
   /** Hide the wordmark below the sm breakpoint. */
   compactOnMobile?: boolean;
   wordmarkOnly?: boolean;
+  /** Compact single-color logo for a primary sidebar. */
+  sidebar?: boolean;
   className?: string;
 }
 
@@ -17,6 +19,7 @@ export function BrandLogo({
   inverted = false,
   compactOnMobile = false,
   wordmarkOnly = false,
+  sidebar = false,
   className,
 }: BrandLogoProps) {
   return (
@@ -26,7 +29,7 @@ export function BrandLogo({
       className={cn(
         'inline-flex min-h-11 w-fit shrink-0 items-center rounded-xl outline-none focus-visible:ring-[3px]',
         inverted ? 'focus-visible:ring-highlight/60' : 'focus-visible:ring-ring/40',
-        inverted && !wordmarkOnly && 'bg-card px-2',
+        inverted && !wordmarkOnly && !sidebar && 'bg-card px-2',
         className,
       )}
     >
@@ -39,6 +42,11 @@ export function BrandLogo({
         >
           homivo.
         </span>
+      ) : sidebar ? (
+        <span
+          aria-hidden="true"
+          className="h-12 w-36 bg-primary-foreground mask-[url('/images/logo-homivo.webp')] mask-contain mask-center mask-no-repeat"
+        />
       ) : (
         <span className={cn('block overflow-hidden', compactOnMobile ? 'w-12 sm:w-42' : 'w-42')}>
           <img

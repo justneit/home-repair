@@ -1,9 +1,10 @@
-import { Check } from 'lucide-react';
+import { ArrowRight, Check } from 'lucide-react';
 import { Link } from 'react-router';
 import { IconTile } from '@/components/IconTile';
 import { Button } from '@/components/ui/button';
 import { categoryIcon } from '@/features/service-categories/lib/category-icon';
 import type { useActiveServiceCategories } from '@/features/service-categories/api/use-active-service-categories';
+import { ServicePhoto } from './ServicePhoto';
 import { cn } from '@/lib/utils';
 
 export function ServiceCategoryGrid({
@@ -20,7 +21,13 @@ export function ServiceCategoryGrid({
 }) {
   const items = categories.data ?? [];
   return items.length > 0 ? (
-    <ul className="grid grid-cols-2 gap-3 md:grid-cols-4">
+    <ul
+      className={
+        getHref
+          ? 'grid gap-4 sm:grid-cols-2 lg:grid-cols-4'
+          : 'grid grid-cols-2 gap-3 md:grid-cols-4'
+      }
+    >
       {items.map(({ id, name, description }) => {
         const Icon = categoryIcon(name);
         const selected = selectedId === String(id);
@@ -29,15 +36,31 @@ export function ServiceCategoryGrid({
             {getHref ? (
               <Link
                 to={getHref(id)}
-                className="group grid h-full content-start gap-3 rounded-2xl border bg-card p-4 transition-[border-color,transform] outline-none hover:-translate-y-0.5 hover:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring/40 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+                className="group flex h-full overflow-hidden rounded-2xl border bg-card transition-[border-color,transform] outline-none hover:-translate-y-0.5 hover:border-primary/40 focus-visible:ring-[3px] focus-visible:ring-ring/40 motion-reduce:transition-none motion-reduce:hover:translate-y-0 sm:flex-col"
               >
-                <IconTile icon={Icon} />
-                <span className="font-semibold wrap-anywhere text-primary">{name}</span>
-                {description && (
-                  <span className="text-sm wrap-anywhere text-muted-foreground">{description}</span>
-                )}
-                <span className="text-sm font-semibold text-primary underline-offset-4 group-hover:underline">
-                  Đăng yêu cầu
+                <span className="relative w-1/3 shrink-0 overflow-hidden bg-secondary sm:aspect-[3/2] sm:w-full">
+                  <ServicePhoto name={name} landscape />
+                </span>
+                <span className="relative flex flex-1 flex-col gap-2 p-4 sm:p-5 sm:pt-7">
+                  <IconTile
+                    icon={Icon}
+                    className="absolute -top-6 left-5 hidden border-4 border-card sm:grid sm:size-12"
+                  />
+                  <span className="font-heading text-lg font-bold wrap-anywhere text-primary">
+                    {name}
+                  </span>
+                  {description && (
+                    <span className="text-sm leading-relaxed wrap-anywhere text-muted-foreground">
+                      {description}
+                    </span>
+                  )}
+                  <span className="mt-auto flex items-center gap-2 pt-2 text-sm font-semibold text-primary">
+                    Gửi yêu cầu{' '}
+                    <ArrowRight
+                      aria-hidden="true"
+                      className="size-4 transition-transform group-hover:translate-x-1 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"
+                    />
+                  </span>
                 </span>
               </Link>
             ) : onSelect ? (
