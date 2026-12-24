@@ -43,6 +43,22 @@ describe('HomePage', () => {
       '/login',
     );
     expect(header.getByRole('link', { name: 'Đăng ký' })).toHaveAttribute('href', '/register');
+    const actions = ['Đăng ký', 'Đăng nhập', 'Trở thành thợ'];
+    expect(
+      header
+        .getAllByRole('link')
+        .slice(-3)
+        .map((link) => link.textContent),
+    ).toEqual(actions);
+
+    fireEvent.click(header.getByRole('button', { name: 'Mở điều hướng' }));
+    const mobile = within(header.getByRole('navigation', { name: 'Điều hướng di động' }));
+    expect(
+      mobile
+        .getAllByRole('link')
+        .slice(-3)
+        .map((link) => link.textContent),
+    ).toEqual(actions);
   });
 
   it('updates the desktop screenshot when a benefit is selected', async () => {
@@ -208,11 +224,78 @@ describe('HomePage', () => {
     expect(await screen.findByText(/Hiện chưa có danh mục dịch vụ/)).toBeInTheDocument();
   });
 
-  it('opens the existing worker registration wizard from the worker CTA', async () => {
-    renderApp('/');
-    await within(screen.getByRole('banner')).findByRole('link', { name: 'Đăng nhập' });
-    fireEvent.click(screen.getByRole('link', { name: 'Đăng ký làm thợ' }));
-    expect(await screen.findByRole('radio', { name: /Thợ sửa chữa/ })).toBeChecked();
+  it.each(['Trở thành thợ', 'Đăng ký làm thợ'])(
+    'opens worker registration from %s',
+    async (name) => {
+      renderApp('/');
+      await within(screen.getByRole('banner')).findByRole('link', { name: 'Đăng nhập' });
+      const scope = name === 'Trở thành thợ' ? within(screen.getByRole('banner')) : screen;
+      fireEvent.click(scope.getByRole('link', { name }));
+      expect(
+        await screen.findByRole('heading', { name: 'Bước 1/4: Tài khoản' }),
+      ).toBeInTheDocument();
+    },
+  );
+
+  it('explains the Homier benefits below the registration card', async () => {
+    renderApp('/become-worker');
+    const section = await screen.findByRole('region', { name: 'Đặc quyền của Homier' });
+    expect(within(section).getAllByRole('listitem')).toHaveLength(4);
+    expect(within(section).getByRole('heading', { name: 'Homier là ai?' })).toBeInTheDocument();
+    expect(
+      screen
+        .getByRole('heading', { name: 'Bước 1/4: Tài khoản' })
+        .compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('shows the registration process after the Homier benefits', async () => {
+    renderApp('/become-worker');
+    const process = await screen.findByRole('region', {
+      name: 'Quy trình đăng ký trở thành Homier',
+    });
+    const benefits = screen.getByRole('region', { name: 'Đặc quyền của Homier' });
+    expect(
+      benefits.compareDocumentPosition(process) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const steps = within(process).getAllByRole('listitem');
+    expect(steps).toHaveLength(5);
+    expect(steps[0]).toHaveTextContent('Đăng ký tài khoản');
+    expect(steps[4]).toHaveTextContent('Sau khi được duyệt');
+  });
+
+  it('expands and collapses the Homier FAQ at the end of the page', async () => {
+    renderApp('/become-worker');
+    const faq = await screen.findByRole('region', { name: 'Câu hỏi thường gặp cho Homier' });
+    expect(screen.getByRole('main').lastElementChild).toBe(faq);
+    expect(screen.getByRole('main').nextElementSibling).toBe(screen.getByRole('contentinfo'));
+    expect(within(faq).getAllByRole('group')).toHaveLength(6);
+    const question = within(faq).getByText('Đăng ký làm Homier cần chuẩn bị những gì?');
+    const answer = within(faq).getByText(/ảnh hai mặt CCCD/);
+    expect(answer).not.toBeVisible();
+    fireEvent.click(question);
+    expect(answer).toBeVisible();
+    fireEvent.click(question);
+    expect(answer).not.toBeVisible();
+  });
+
+  it('redirects old worker registration links to the dedicated page', async () => {
+    const { router } = renderApp('/register?role=worker');
+    await screen.findByRole('heading', { level: 1, name: 'Khởi đầu hành trình mới cùng Homivo' });
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Đăng ký để trở thành Homier' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/become-worker');
+    const header = within(screen.getByRole('banner'));
+    expect(header.getByRole('link', { name: 'Dịch vụ' })).toHaveAttribute('href', '/services');
+    expect(header.getByRole('link', { name: 'Đăng ký' })).toHaveAttribute('href', '/register');
+    fireEvent.click(header.getByRole('button', { name: 'Mở điều hướng' }));
+    const mobile = within(header.getByRole('navigation', { name: 'Điều hướng di động' }));
+    expect(mobile.getByRole('link', { name: 'Cách hoạt động' })).toHaveAttribute(
+      'href',
+      '/how-it-works',
+    );
   });
 
   it('shows the account link for a restored worker session', async () => {

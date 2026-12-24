@@ -122,11 +122,7 @@ public class WorkerProfileManagementService {
       areas.validate(area);
       selected.add(area);
     }
-    // A province-wide selection already covers its individual wards.
-    selected.removeIf(area ->
-        !area.wardCode().isEmpty()
-            && selected.contains(new WorkerServiceArea(area.provinceCode(), "")));
-    lockProfile(principal).replaceServiceAreas(selected);
+    areas.replace(lockProfile(principal), selected);
   }
 
   public void updateAvailability(AuthenticatedUser principal, AvailabilityUpdate update) {

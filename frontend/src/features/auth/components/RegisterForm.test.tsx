@@ -1,14 +1,10 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { authApi } from '@/features/auth/api/auth-api';
-import { serviceCategoriesApi } from '@/features/service-categories/api/service-categories-api';
 import { authStore } from '@/features/auth/session/auth-store';
 import { apiError, makeUser, renderApp } from '@/test/test-utils';
 
 vi.mock('@/features/auth/api/auth-api', async () =>
   (await import('@/test/mock-auth-api')).mockAuthApiModule(),
-);
-vi.mock('@/features/service-categories/api/service-categories-api', async (importOriginal) =>
-  (await import('@/test/mock-feature-apis')).mockServiceCategoriesApiModule(importOriginal),
 );
 
 const SENT = { email: 'worker@example.com', expiresInSeconds: 600, resendAfterSeconds: 60 };
@@ -36,29 +32,19 @@ describe('RegisterForm', () => {
     vi.resetAllMocks();
     authStore.reset();
     vi.mocked(authApi.refresh).mockRejectedValue(apiError(401, 'REFRESH_TOKEN_INVALID'));
-    vi.mocked(serviceCategoriesApi.listActive).mockResolvedValue([]);
     renderApp('/register');
     await screen.findByRole('heading', { name: 'Tạo tài khoản' });
   });
 
-  it('offers only customer and worker account types', () => {
-    const group = screen.getByRole('group', { name: 'Bạn là' });
-    const radios = within(group).getAllByRole('radio');
-
-    expect(radios.map((radio) => (radio as HTMLInputElement).value)).toEqual([
-      'CUSTOMER',
-      'WORKER',
-    ]);
-    expect(within(group).getByText('Tôi cần tìm thợ sửa chữa.')).toBeInTheDocument();
-    expect(within(group).getByText('Tôi muốn cung cấp dịch vụ.')).toBeInTheDocument();
-    expect(screen.queryByText(/quản trị/i)).not.toBeInTheDocument();
+  it('shows the customer form without an account type selector', () => {
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Đăng ký' })).toBeInTheDocument();
   });
 
-  it('validates all fields including the account type', async () => {
+  it('validates the customer fields', async () => {
     submit();
 
-    expect(await screen.findByText('Vui lòng chọn loại tài khoản')).toBeInTheDocument();
-    expect(screen.getByText('Vui lòng nhập họ và tên')).toBeInTheDocument();
+    expect(await screen.findByText('Vui lòng nhập họ và tên')).toBeInTheDocument();
     expect(screen.getByText('Vui lòng nhập email')).toBeInTheDocument();
     expect(screen.getByText('Vui lòng nhập số điện thoại')).toBeInTheDocument();
     expect(screen.getByText('Mật khẩu phải có ít nhất 8 ký tự')).toBeInTheDocument();
@@ -75,7 +61,6 @@ describe('RegisterForm', () => {
   });
 
   it('requires matching password confirmation', async () => {
-    fireEvent.click(screen.getByRole('radio', { name: /Khách hàng/ }));
     fill({ ...VALID, 'Xác nhận mật khẩu': 'DifferentPassword1' });
     submit();
 
@@ -91,7 +76,6 @@ describe('RegisterForm', () => {
     vi.mocked(authApi.register).mockResolvedValue(
       makeUser('CUSTOMER', { email: 'worker@example.com' }),
     );
-    fireEvent.click(screen.getByRole('radio', { name: /Khách hàng/ }));
     fill(VALID);
     submit();
 
@@ -132,17 +116,8 @@ describe('RegisterForm', () => {
     });
   });
 
-  it('replaces the simple form with the verification wizard for workers', async () => {
-    fireEvent.click(screen.getByRole('radio', { name: /Thợ sửa chữa/ }));
-
-    expect(await screen.findByRole('heading', { name: 'Bước 1/4: Tài khoản' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Đăng ký' })).not.toBeInTheDocument();
-    expect(authApi.register).not.toHaveBeenCalled();
-  });
-
   it('shows duplicate email errors on the email field before sending a code', async () => {
     vi.mocked(authApi.sendEmailCode).mockRejectedValue(apiError(409, 'EMAIL_ALREADY_EXISTS'));
-    fireEvent.click(screen.getByRole('radio', { name: /Khách hàng/ }));
     fill(VALID);
     submit();
 
@@ -153,7 +128,6 @@ describe('RegisterForm', () => {
 
   it('lets the user go back and change the email', async () => {
     vi.mocked(authApi.sendEmailCode).mockResolvedValue(SENT);
-    fireEvent.click(screen.getByRole('radio', { name: /Khách hàng/ }));
     fill(VALID);
     submit();
     await screen.findByLabelText('Mã xác thực');

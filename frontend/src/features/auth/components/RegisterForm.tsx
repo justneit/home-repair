@@ -1,12 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
-import { AlertCircle, Loader2, UserRound, Wrench } from 'lucide-react';
+import { AlertCircle, ArrowRight, Loader2 } from 'lucide-react';
 import { useState } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { authApi } from '@/features/auth/api/auth-api';
 import { EmailCodeVerification } from '@/features/auth/components/EmailCodeVerification';
@@ -14,9 +14,7 @@ import { FormField } from '@/features/auth/components/FormField';
 import { GoogleSignIn } from '@/features/auth/components/GoogleSignIn';
 import type { LoginLocationState } from '@/features/auth/components/LoginForm';
 import { PasswordInput } from '@/features/auth/components/PasswordInput';
-import { RoleOption } from '@/features/auth/components/RoleOption';
 import { fieldA11y } from '@/features/auth/lib/field-a11y';
-import { WorkerRegistrationWizard } from '@/features/worker-verification/components/WorkerRegistrationWizard';
 import { getApiError, getErrorMessage } from '@/features/auth/lib/error-messages';
 import {
   registerSchema,
@@ -25,14 +23,13 @@ import {
 } from '@/features/auth/schemas/auth-schemas';
 import type { EmailCodeSent } from '@/features/auth/types/auth';
 
-export function RegisterForm({ initialRole }: { initialRole?: RegisterFormInput['role'] }) {
+export function RegisterForm() {
   const navigate = useNavigate();
   const from = (useLocation().state as LoginLocationState | null)?.from;
   const {
     register,
     handleSubmit,
     setError,
-    control,
     formState: { errors },
   } = useForm<RegisterFormInput, unknown, RegisterFormValues>({
     resolver: zodResolver(registerSchema),
@@ -42,12 +39,9 @@ export function RegisterForm({ initialRole }: { initialRole?: RegisterFormInput[
       phoneNumber: '',
       password: '',
       confirmPassword: '',
-      ...(initialRole ? { role: initialRole } : {}),
     },
   });
 
-  // Workers get the multi-step verification wizard; customers use the form below.
-  const isWorker = useWatch({ control, name: 'role' }) === 'WORKER';
   // Set once the email code has been sent: the form is replaced by the code step.
   const [pending, setPending] = useState<{ values: RegisterFormValues; sent: EmailCodeSent }>();
 
@@ -101,44 +95,15 @@ export function RegisterForm({ initialRole }: { initialRole?: RegisterFormInput[
     apiErrorCode !== 'PHONE_NUMBER_ALREADY_EXISTS';
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-3xl">Tạo tài khoản</CardTitle>
-        <CardDescription>
-          {isWorker
-            ? 'Hoàn thành hồ sơ để được xác minh và bắt đầu nhận việc.'
-            : 'Tham gia Homivo chỉ trong một phút.'}
-        </CardDescription>
+    <>
+      <CardHeader className="mb-6 px-0 text-center">
+        <CardTitle className="text-3xl font-extrabold text-primary">
+          {pending ? 'Xác thực email' : 'Tạo tài khoản'}
+        </CardTitle>
+        {!pending && <CardDescription>Đăng ký miễn phí để tìm thợ gần bạn.</CardDescription>}
       </CardHeader>
-      <CardContent className="grid gap-6">
-        <fieldset className="grid gap-3" aria-describedby={errors.role ? 'role-error' : undefined}>
-          <legend className="mb-2 text-sm font-medium">Bạn là</legend>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <RoleOption
-              value="CUSTOMER"
-              title="Khách hàng"
-              description="Tôi cần tìm thợ sửa chữa."
-              icon={UserRound}
-              {...register('role')}
-            />
-            <RoleOption
-              value="WORKER"
-              title="Thợ sửa chữa"
-              description="Tôi muốn cung cấp dịch vụ."
-              icon={Wrench}
-              {...register('role')}
-            />
-          </div>
-          {errors.role && (
-            <p id="role-error" className="text-sm text-destructive">
-              {errors.role.message}
-            </p>
-          )}
-        </fieldset>
-
-        {isWorker ? (
-          <WorkerRegistrationWizard />
-        ) : pending ? (
+      <CardContent className="grid grid-cols-1 gap-5 px-0">
+        {pending ? (
           <EmailCodeVerification
             email={pending.sent.email}
             phoneNumber={pending.values.phoneNumber}
@@ -148,7 +113,7 @@ export function RegisterForm({ initialRole }: { initialRole?: RegisterFormInput[
             onChangeEmail={() => setPending(undefined)}
           />
         ) : (
-          <form noValidate onSubmit={onSubmit} className="grid gap-5">
+          <form noValidate onSubmit={onSubmit} className="grid gap-4">
             {showErrorBanner && (
               <Alert variant="destructive" role="alert">
                 <AlertCircle aria-hidden="true" />
@@ -156,25 +121,16 @@ export function RegisterForm({ initialRole }: { initialRole?: RegisterFormInput[
               </Alert>
             )}
 
-            <FormField id="fullName" label="Họ và tên" error={errors.fullName?.message}>
-              <Input
-                {...fieldA11y('fullName', errors.fullName?.message)}
-                autoComplete="name"
-                placeholder="Nguyễn Văn A"
-                {...register('fullName')}
-              />
-            </FormField>
-
-            <div className="grid gap-5 sm:grid-cols-2">
-              <FormField id="email" label="Email" error={errors.email?.message}>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <FormField id="fullName" label="Họ và tên" error={errors.fullName?.message}>
                 <Input
-                  {...fieldA11y('email', errors.email?.message)}
-                  type="email"
-                  autoComplete="email"
-                  placeholder="ban@example.com"
-                  {...register('email')}
+                  {...fieldA11y('fullName', errors.fullName?.message)}
+                  autoComplete="name"
+                  placeholder="Nguyễn Văn A"
+                  {...register('fullName')}
                 />
               </FormField>
+
               <FormField id="phoneNumber" label="Số điện thoại" error={errors.phoneNumber?.message}>
                 <Input
                   {...fieldA11y('phoneNumber', errors.phoneNumber?.message)}
@@ -187,49 +143,62 @@ export function RegisterForm({ initialRole }: { initialRole?: RegisterFormInput[
               </FormField>
             </div>
 
-            <FormField id="password" label="Mật khẩu" error={errors.password?.message}>
-              <PasswordInput
-                {...fieldA11y('password', errors.password?.message)}
-                autoComplete="new-password"
-                {...register('password')}
+            <FormField id="email" label="Email" error={errors.email?.message}>
+              <Input
+                {...fieldA11y('email', errors.email?.message)}
+                type="email"
+                autoComplete="email"
+                placeholder="ban@example.com"
+                {...register('email')}
               />
             </FormField>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <FormField id="password" label="Mật khẩu" error={errors.password?.message}>
+                <PasswordInput
+                  {...fieldA11y('password', errors.password?.message)}
+                  autoComplete="new-password"
+                  placeholder="Ít nhất 8 ký tự"
+                  {...register('password')}
+                />
+              </FormField>
 
-            <FormField
-              id="confirmPassword"
-              label="Xác nhận mật khẩu"
-              error={errors.confirmPassword?.message}
-            >
-              <PasswordInput
-                {...fieldA11y('confirmPassword', errors.confirmPassword?.message)}
-                autoComplete="new-password"
-                {...register('confirmPassword')}
-              />
-            </FormField>
-
-            <Button type="submit" size="lg" disabled={sendCode.isPending}>
+              <FormField
+                id="confirmPassword"
+                label="Xác nhận mật khẩu"
+                error={errors.confirmPassword?.message}
+              >
+                <PasswordInput
+                  {...fieldA11y('confirmPassword', errors.confirmPassword?.message)}
+                  autoComplete="new-password"
+                  placeholder="Nhập lại mật khẩu"
+                  {...register('confirmPassword')}
+                />
+              </FormField>
+            </div>
+            <Button type="submit" size="lg" className="mt-1" disabled={sendCode.isPending}>
               {sendCode.isPending && <Loader2 className="animate-spin" aria-hidden="true" />}
               {sendCode.isPending ? 'Đang gửi mã xác thực...' : 'Đăng ký'}
+              {!sendCode.isPending && <ArrowRight aria-hidden="true" />}
             </Button>
             <p className="text-center text-xs text-muted-foreground">
-              Chúng tôi sẽ gửi mã xác thực đến email của bạn để hoàn tất đăng ký.
+              Bạn sẽ nhận mã xác thực qua email.
             </p>
           </form>
         )}
 
-        {!isWorker && !pending && <GoogleSignIn text="signup_with" />}
+        {!pending && <GoogleSignIn text="signup_with" />}
 
         <p className="text-center text-sm text-muted-foreground">
           Đã có tài khoản?{' '}
           <Link
             to="/login"
             state={{ from }}
-            className="font-medium text-foreground underline underline-offset-4"
+            className="font-semibold text-success-strong underline-offset-4 hover:underline"
           >
             Đăng nhập
           </Link>
         </p>
       </CardContent>
-    </Card>
+    </>
   );
 }

@@ -121,7 +121,8 @@ public class SecurityConfig {
                 .authenticated()
                 .requestMatchers("/api/v1/customer/**")
                 .hasRole("CUSTOMER")
-                .requestMatchers(HttpMethod.GET, "/api/v1/service-categories")
+                .requestMatchers(
+                    HttpMethod.GET, "/api/v1/service-categories", "/api/v1/service-areas")
                 .permitAll()
                 .requestMatchers(
                     HttpMethod.GET,

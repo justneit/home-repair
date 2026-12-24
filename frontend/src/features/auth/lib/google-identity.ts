@@ -64,7 +64,7 @@ export async function renderGoogleButton(
     type: 'standard',
     theme: 'outline',
     size: 'large',
-    shape: 'rectangular',
+    shape: 'pill',
     text,
     logo_alignment: 'center',
     locale: 'vi',

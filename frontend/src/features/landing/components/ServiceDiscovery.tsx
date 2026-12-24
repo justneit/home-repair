@@ -27,10 +27,7 @@ export function ServiceDiscovery() {
   return (
     <>
       {/* Reserve the sticky header height (h-18 / lg:h-20) and its bottom border. */}
-      <section
-        aria-labelledby="landing-title"
-        className="bg-linear-to-br from-success/10 via-info/5 to-card"
-      >
+      <section aria-labelledby="landing-title" className="bg-linear-to-b from-public-intro to-card">
         <div className="mx-auto grid min-h-[calc(100svh-4.5rem-1px)] max-w-[90rem] gap-3 px-5 py-4 max-lg:grid-rows-[auto_1fr] sm:gap-6 sm:px-8 sm:py-6 lg:min-h-[calc(100svh-5rem-1px)] lg:grid-cols-[1.15fr_1fr] lg:items-center lg:gap-10 lg:px-10 lg:py-[4svh] xl:gap-14">
           <div className="@container min-w-0">
             <h1
@@ -101,14 +98,12 @@ export function ServiceDiscovery() {
 
           <div className="relative min-h-32 overflow-hidden rounded-3xl bg-secondary shadow-xl shadow-primary/15 sm:min-h-[24svh] lg:min-h-[min(72svh,42rem)] lg:self-stretch">
             <img
-              src="/images/homivo-hero.webp"
-              srcSet="/images/homivo-hero-640.webp 640w, /images/homivo-hero.webp 1200w"
-              sizes="(min-width: 1440px) 607px, (min-width: 1024px) 46vw, (min-width: 640px) calc(100vw - 64px), calc(100vw - 40px)"
-              width={1200}
-              height={900}
+              src="/images/services/dien-dan-dung.png"
+              width={768}
+              height={1024}
               fetchPriority="high"
-              alt="Thợ sửa chữa đang chỉnh ngăn kéo trong căn bếp sáng với tủ gỗ"
-              className="absolute inset-0 size-full object-cover object-[60%_50%]"
+              alt="Thợ điện Homivo sửa ổ cắm điện trên tường"
+              className="absolute inset-0 size-full object-cover object-[50%_30%] lg:object-center"
             />
           </div>
         </div>

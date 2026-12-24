@@ -9,17 +9,57 @@ import com.homerepair.worker.entity.WorkerProfile;
 import com.homerepair.worker.entity.WorkerServiceArea;
 import com.homerepair.worker.entity.WorkerVerificationApplication;
 import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.stereotype.Component;
 
 @Component
 public class WorkerServiceAreas {
   private final VietnameseLocations locations;
+  private final Map<String, WorkerServiceArea> codesByName = new LinkedHashMap<>();
 
   public WorkerServiceAreas(VietnameseLocations locations) {
     this.locations = locations;
+    for (Location province : locations.provinces()) {
+      codesByName.put(province.name(), new WorkerServiceArea(province.code(), ""));
+      for (Location ward : locations.wards(province.code())) {
+        codesByName.put(
+            ward.name() + ", " + province.name(),
+            new WorkerServiceArea(province.code(), ward.code()));
+      }
+    }
+  }
+
+  public List<ServiceArea> catalogue() {
+    return codesByName.entrySet().stream()
+        .map(entry ->
+            new ServiceArea(
+                entry.getValue().provinceCode(),
+                entry.getValue().wardCode().isEmpty() ? null : entry.getValue().wardCode(),
+                entry.getKey()))
+        .toList();
+  }
+
+  /** Only exact catalogue labels can seed job matching. Never publish legacy free text. */
+  void initializeFromApplication(WorkerProfile profile, List<String> names) {
+    if (!profile.getServiceAreas().isEmpty()) return;
+    Set<WorkerServiceArea> selected = new HashSet<>();
+    for (String name : names) {
+      WorkerServiceArea area = codesByName.get(name);
+      if (area != null) selected.add(area);
+    }
+    replace(profile, selected);
+  }
+
+  void replace(WorkerProfile profile, Set<WorkerServiceArea> selected) {
+    selected.removeIf(area ->
+        !area.wardCode().isEmpty()
+            && selected.contains(new WorkerServiceArea(area.provinceCode(), "")));
+    profile.replaceServiceAreas(selected);
   }
 
   void validate(WorkerServiceArea area) {

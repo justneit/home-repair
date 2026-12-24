@@ -46,6 +46,7 @@ public class WorkerVerificationReviewService {
   private final WalletStore wallets;
   private final Clock clock;
   private final AdminAudit audit;
+  private final WorkerServiceAreas areas;
 
   public WorkerVerificationReviewService(
       BusinessNotifications notifications,
@@ -55,7 +56,9 @@ public class WorkerVerificationReviewService {
       UserRepository userRepository,
       WalletStore wallets,
       Clock clock,
-      AdminAudit audit) {
+      AdminAudit audit,
+      WorkerServiceAreas areas) {
+    this.areas = areas;
     this.notifications = notifications;
     this.applicationRepository = applicationRepository;
     this.profileRepository = profileRepository;
@@ -170,6 +173,7 @@ public class WorkerVerificationReviewService {
     switch (action) {
       case APPROVED -> {
         application.approve(admin, now);
+        areas.initializeFromApplication(profile, application.getServiceAreas());
         profile.approved(now);
         userRepository
             .findByIdForUpdate(profile.getUser().getId())

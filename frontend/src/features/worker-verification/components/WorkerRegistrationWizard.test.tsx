@@ -15,6 +15,7 @@ vi.mock('@/features/service-categories/api/service-categories-api', async (impor
   (await import('@/test/mock-feature-apis')).mockServiceCategoriesApiModule(importOriginal),
 );
 
+const tamKy = 'Phường Tam Kỳ, Thành phố Đà Nẵng';
 const image = (name: string) => new File(['synthetic'], name, { type: 'image/png' });
 
 function change(label: string, value: string) {
@@ -26,8 +27,7 @@ function next() {
 }
 
 async function startWizard() {
-  renderApp('/register');
-  fireEvent.click(await screen.findByRole('radio', { name: /Thợ sửa chữa/ }));
+  renderApp('/become-worker');
   await screen.findByRole('heading', { name: 'Bước 1/4: Tài khoản' });
 }
 
@@ -48,8 +48,8 @@ async function completeStepTwo() {
   fireEvent.click(await screen.findByRole('checkbox', { name: /Điện dân dụng/ }));
   change('Số năm kinh nghiệm', '5');
   change('Giới thiệu chuyên môn', 'Tôi có 5 năm kinh nghiệm sửa chữa điện dân dụng.');
-  change('Khu vực phục vụ', 'Quận 1');
-  fireEvent.click(screen.getByRole('button', { name: 'Thêm' }));
+  change('Khu vực phục vụ', 'Tam Ky');
+  fireEvent.click(await screen.findByRole('option', { name: tamKy }));
   next();
   await screen.findByRole('heading', { name: 'Bước 3/4: Xác minh danh tính' });
 }
@@ -78,6 +78,11 @@ describe('WorkerRegistrationWizard', () => {
       verificationToken: 'verified-token',
       expiresInSeconds: 3600,
     });
+    vi.mocked(workerVerificationApi.listAreas).mockResolvedValue([
+      { provinceCode: '48', wardCode: null, name: 'Thành phố Đà Nẵng' },
+      { provinceCode: '48', wardCode: '20341', name: tamKy },
+      { provinceCode: '01', wardCode: null, name: 'Thành phố Hà Nội' },
+    ]);
     vi.mocked(serviceCategoriesApi.listActive).mockResolvedValue([
       { id: 1, name: 'Điện dân dụng', description: null, active: true, displayOrder: 10 },
       { id: 3, name: 'Sửa chữa máy lạnh', description: null, active: true, displayOrder: 30 },
@@ -113,6 +118,50 @@ describe('WorkerRegistrationWizard', () => {
     expect(screen.getByText('Giới thiệu cần ít nhất 30 ký tự')).toBeInTheDocument();
   });
 
+  it('selects wards by keyboard and consolidates them under a whole province', async () => {
+    await startWizard();
+    await completeStepOne();
+    const input = screen.getByRole('combobox', { name: 'Khu vực phục vụ' });
+    fireEvent.change(input, { target: { value: 'Tam Kỳ' } });
+    await screen.findByRole('option', { name: tamKy });
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(screen.getByText(tamKy)).toBeInTheDocument();
+    fireEvent.change(input, { target: { value: 'da nang' } });
+    expect(screen.queryByRole('option', { name: tamKy })).toBeNull();
+    fireEvent.click(screen.getByRole('option', { name: 'Thành phố Đà Nẵng' }));
+    expect(screen.queryByText(tamKy)).toBeNull();
+    fireEvent.change(input, { target: { value: 'ha noi' } });
+    fireEvent.click(screen.getByRole('option', { name: 'Thành phố Hà Nội' }));
+    const list = within(screen.getByRole('list', { name: 'Khu vực đã thêm' }));
+    expect(list.getAllByRole('listitem')).toHaveLength(2);
+    fireEvent.click(list.getByRole('button', { name: 'Xóa khu vực Thành phố Hà Nội' }));
+    expect(list.getAllByRole('listitem')).toHaveLength(1);
+  });
+
+  it('lets the worker retry a failed catalogue request and limits the selection to ten areas', async () => {
+    const areas = Array.from({ length: 11 }, (_, index) => ({
+      provinceCode: String(index + 10),
+      wardCode: null,
+      name: `Tỉnh ${index + 10}`,
+    }));
+    vi.mocked(workerVerificationApi.listAreas)
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue(areas);
+    await startWizard();
+    await completeStepOne();
+    fireEvent.click(await screen.findByRole('button', { name: 'Thử lại' }));
+    const input = screen.getByRole('combobox', { name: 'Khu vực phục vụ' });
+    await waitFor(() => expect(input).toBeEnabled());
+    for (const area of areas.slice(0, 10)) {
+      fireEvent.click(input);
+      fireEvent.click(screen.getByRole('option', { name: area.name }));
+    }
+    expect(input).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa khu vực Tỉnh 10' }));
+    expect(input).toBeEnabled();
+  });
+
   it('requires adult age, the identity documents and image files', async () => {
     await startWizard();
     await completeStepOne();
@@ -143,7 +192,7 @@ describe('WorkerRegistrationWizard', () => {
       .parentElement!;
     expect(within(review).getByText('tho@example.com')).toBeInTheDocument();
     expect(within(review).getByText('Điện dân dụng')).toBeInTheDocument();
-    expect(within(review).getByText('Quận 1')).toBeInTheDocument();
+    expect(within(review).getByText(tamKy)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Gửi hồ sơ đăng ký' }));
     expect(await screen.findByText('Bạn cần đồng ý để tiếp tục')).toBeInTheDocument();
@@ -164,7 +213,7 @@ describe('WorkerRegistrationWizard', () => {
       serviceCategoryIds: [1],
       yearsOfExperience: 5,
       introduction: 'Tôi có 5 năm kinh nghiệm sửa chữa điện dân dụng.',
-      serviceAreas: ['Quận 1'],
+      serviceAreas: [tamKy],
       dateOfBirth: '1990-05-20',
       residentialAddress: '12 Nguyễn Trãi, Quận 1, TP. Hồ Chí Minh',
       identityDocumentConsent: true,

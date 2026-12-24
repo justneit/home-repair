@@ -43,7 +43,6 @@ export const registerSchema = z
         'Mật khẩu quá dài (tối đa 72 byte)',
       ),
     confirmPassword: z.string().min(1, 'Vui lòng nhập lại mật khẩu'),
-    role: z.enum(['CUSTOMER', 'WORKER'], { error: 'Vui lòng chọn loại tài khoản' }),
   })
   .refine((values) => values.password === values.confirmPassword, {
     path: ['confirmPassword'],

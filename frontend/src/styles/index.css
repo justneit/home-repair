@@ -20,6 +20,8 @@
   --radius-3xl: calc(var(--radius) + 12px);
 
   --color-background: var(--background);
+  --color-worker-intro: var(--worker-intro);
+  --color-public-intro: var(--public-intro);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
@@ -71,6 +73,8 @@
 
   /* Surfaces & text */
   --background: #f5f6f0;
+  --worker-intro: #f0faf3;
+  --public-intro: #e3f5e9;
   --foreground: #17251e;
   --card: #ffffff;
   --card-foreground: #17251e;
@@ -116,6 +120,8 @@
   --highlight-hover: #b5e45b;
   --highlight-foreground: #142d25;
   --background: #0e1d18;
+  --worker-intro: var(--background);
+  --public-intro: var(--background);
   --foreground: #e9eee6;
   --card: #15271f;
   --card-foreground: #e9eee6;

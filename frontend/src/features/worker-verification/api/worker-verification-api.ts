@@ -18,7 +18,14 @@ const WORKER_PATH = '/v1/worker/verification';
 /** Lets the browser set the multipart boundary (the client's default is JSON). */
 const multipart = { headers: { 'Content-Type': 'multipart/form-data' } } as const;
 
+export interface RegistrationArea {
+  provinceCode: string;
+  wardCode: string | null;
+  name: string;
+}
+
 export const verificationKeys = {
+  areas: ['worker-verification', 'areas'] as const,
   mine: ['worker-verification', 'mine'] as const,
   profile: ['worker', 'profile'] as const,
   adminList: (params: AdminSearchParams) =>
@@ -46,6 +53,8 @@ export function buildApplicationFormData(
 }
 
 export const workerVerificationApi = {
+  listAreas: () => apiClient.get<RegistrationArea[]>('/v1/service-areas').then(({ data }) => data),
+
   /** Public worker registration (account + first application). */
   register: (data: WorkerRegistrationPayload, files: ApplicationFiles) =>
     apiClient

@@ -76,15 +76,18 @@ describe('route guards and session lifecycle', () => {
     expect(router.state.location.pathname).toBe('/403');
   });
 
-  it.each(['/login', '/register'])('redirects signed-in users away from %s', async (path) => {
-    vi.mocked(authApi.refresh).mockResolvedValue(makeAuthResponse('ADMIN'));
-    const { router } = renderApp(path);
+  it.each(['/login', '/register', '/become-worker'])(
+    'redirects signed-in users away from %s',
+    async (path) => {
+      vi.mocked(authApi.refresh).mockResolvedValue(makeAuthResponse('ADMIN'));
+      const { router } = renderApp(path);
 
-    expect(
-      await screen.findByRole('heading', { name: 'Bảng điều khiển quản trị' }),
-    ).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/admin');
-  });
+      expect(
+        await screen.findByRole('heading', { name: 'Bảng điều khiển quản trị' }),
+      ).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe('/admin');
+    },
+  );
 
   it('shows the current user loaded from /auth/me', async () => {
     vi.mocked(authApi.refresh).mockResolvedValue(makeAuthResponse('CUSTOMER'));
