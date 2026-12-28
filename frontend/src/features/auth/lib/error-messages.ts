@@ -47,6 +47,11 @@ const MESSAGES: Record<string, string> = {
     'Đang có đề xuất điều chỉnh giá chờ khách hàng phản hồi. Vui lòng xử lý đề xuất đó trước.',
   BOOKING_RESCHEDULE_PENDING:
     'Đang có đề xuất đổi lịch chờ phản hồi. Vui lòng xử lý đề xuất đó trước.',
+  BOOKING_CODE_INVALID:
+    'Mã đến nơi sai hoặc đã hết hạn. Sau 5 lần sai, hãy chờ hết 15 phút để yêu cầu mã mới.',
+  QUOTATION_EXPIRED: 'Báo giá hết hạn. Hãy nhắn thợ cập nhật lịch và báo giá.',
+  WORKER_HAS_OPEN_BOOKINGS:
+    'Hãy xử lý lịch hẹn, tranh chấp và khoản thanh toán đang chờ của thợ trước khi thu hồi.',
   BOOKING_ACTION_TOO_EARLY: 'Chưa đến thời điểm có thể thực hiện thao tác này.',
   GEOCODING_UNAVAILABLE: 'Chưa tra cứu được địa chỉ. Bạn vẫn có thể tự đặt ghim trên bản đồ.',
   GEOCODING_RATE_LIMITED: 'Bạn tìm kiếm quá nhanh. Vui lòng đợi một lát rồi thử lại.',

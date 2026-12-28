@@ -151,8 +151,9 @@ public class WorkerBookingService {
     return change(principal, id, (booking, actor, now) -> booking.depart(actor, now));
   }
 
-  public WorkerView arrive(AuthenticatedUser principal, Long id) {
-    return change(principal, id, (booking, actor, now) -> booking.arrive(actor, now));
+  @Transactional(isolation = Isolation.READ_COMMITTED, noRollbackFor = Booking.InvalidCode.class)
+  public WorkerView arrive(AuthenticatedUser principal, Long id, String code) {
+    return change(principal, id, (booking, actor, now) -> booking.arrive(code, actor, now));
   }
 
   public WorkerView startWork(AuthenticatedUser principal, Long id) {
@@ -160,13 +161,15 @@ public class WorkerBookingService {
   }
 
   public WorkerView proposeAdjustment(
-      AuthenticatedUser principal, Long id, BookingForms.Adjustment form) {
+      AuthenticatedUser principal, Long id, BookingForms.Adjustment form, MultipartFile evidence) {
     return change(
         principal,
         id,
         (booking, actor, now) ->
-            booking.proposeAdjustment(
-                form.laborCost(), form.materialCost(), form.reason().strip(), actor, now));
+            photos.evidence(
+                booking.proposeAdjustment(
+                    form.laborCost(), form.materialCost(), form.reason().strip(), actor, now),
+                evidence));
   }
 
   public WorkerView withdrawAdjustment(AuthenticatedUser principal, Long id, Long adjustmentId) {
@@ -248,6 +251,10 @@ public class WorkerBookingService {
   }
 
   /** Reports that the customer was not there at the appointment (worker on site). */
+  public WorkerView requestContact(AuthenticatedUser principal, Long id) {
+    return change(principal, id, (booking, actor, now) -> booking.requestContact(actor, now));
+  }
+
   public WorkerView reportNoShow(AuthenticatedUser principal, Long id, String reason) {
     return change(
         principal, id, (booking, actor, now) -> booking.reportNoShow(reason.strip(), actor, now));

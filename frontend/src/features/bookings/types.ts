@@ -15,6 +15,8 @@ export type BookingStatus =
 
 export type BookingAction =
   | 'CREATED'
+  | 'CONTACT_REQUESTED'
+  | 'CHECKED_IN'
   | 'DEPARTED'
   | 'ARRIVED'
   | 'WORK_STARTED'
@@ -42,6 +44,7 @@ export type BookingAction =
 
 /** What the current user may do now; computed by the server. */
 export type BookingOperation =
+  | 'REQUEST_CONTACT'
   | 'DEPART'
   | 'ARRIVE'
   | 'START_WORK'
@@ -133,6 +136,7 @@ export interface BookingSettlement {
 }
 
 export interface BookingAdjustment {
+  hasEvidence?: boolean;
   id: number;
   proposalNumber: number;
   status: AdjustmentStatus;
@@ -212,6 +216,7 @@ export interface BookingClosure {
 }
 
 interface BookingCommon {
+  codeExpiresAt?: string | null;
   id: number;
   status: BookingStatus;
   appointment: BookingAppointment;
@@ -230,6 +235,7 @@ interface BookingCommon {
 }
 
 export interface CustomerBooking extends BookingCommon {
+  arrivalCode?: string | null;
   destination?: Coordinates | null;
   requestId: number;
   worker: { profile: QuotationWorker; phoneNumber: string };
@@ -290,6 +296,7 @@ export interface WorkerBookingListParams {
 }
 
 export interface AdjustmentPayload {
+  evidence?: File;
   laborCost: number;
   materialCost: number;
   reason: string;

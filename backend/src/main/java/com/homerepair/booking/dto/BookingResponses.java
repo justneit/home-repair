@@ -134,6 +134,7 @@ public final class BookingResponses {
   public record Adjustment(
       Long id,
       int proposalNumber,
+      boolean hasEvidence,
       AdjustmentStatus status,
       long previousLaborCost,
       long previousMaterialCost,
@@ -149,6 +150,7 @@ public final class BookingResponses {
       return new Adjustment(
           adjustment.getId(),
           adjustment.getProposalNumber(),
+          adjustment.getEvidenceKey() != null,
           adjustment.getStatus(),
           adjustment.getPreviousLaborCost(),
           adjustment.getPreviousMaterialCost(),
@@ -298,6 +300,8 @@ public final class BookingResponses {
   /** The customer's view of a booking. */
   public record CustomerView(
       Long id,
+      String arrivalCode,
+      Instant codeExpiresAt,
       Long requestId,
       BookingStatus status,
       Appointment appointment,
@@ -319,6 +323,8 @@ public final class BookingResponses {
         Booking booking, WorkerContact worker, Set<BookingOperation> actions) {
       return new CustomerView(
           booking.getId(),
+          booking.getArrivalCode(),
+          booking.getCodeExpiresAt(),
           booking.getRequest().getId(),
           booking.getStatus(),
           Appointment.of(booking),
@@ -366,6 +372,7 @@ public final class BookingResponses {
   /** The assigned worker's view of a booking. */
   public record WorkerView(
       Long id,
+      Instant codeExpiresAt,
       BookingStatus status,
       Appointment appointment,
       Price price,
@@ -389,6 +396,7 @@ public final class BookingResponses {
     public static WorkerView of(Booking booking, Set<BookingOperation> actions) {
       return new WorkerView(
           booking.getId(),
+          booking.getCodeExpiresAt(),
           booking.getStatus(),
           Appointment.of(booking),
           Price.of(booking),

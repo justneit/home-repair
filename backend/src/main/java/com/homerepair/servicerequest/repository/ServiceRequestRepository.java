@@ -40,7 +40,9 @@ public interface ServiceRequestRepository extends JpaRepository<ServiceRequest, 
           """
           select r from ServiceRequest r
           where r.customer.id = :customerId
-            and (:anyStatus = true or r.status in :statuses)
+            and (:anyStatus = true or r.status in :statuses or
+              (:includeFees = true and r.status = com.homerepair.servicerequest.enums.ServiceRequestStatus.TERMINATED and exists
+                (select b.id from Booking b where b.request = r and b.paymentStatus = com.homerepair.booking.enums.PaymentStatus.PENDING)))
             and (:pattern is null
                  or r.title like :pattern escape '\\'
                  or r.description like :pattern escape '\\')
@@ -49,7 +51,9 @@ public interface ServiceRequestRepository extends JpaRepository<ServiceRequest, 
           """
           select count(r) from ServiceRequest r
           where r.customer.id = :customerId
-            and (:anyStatus = true or r.status in :statuses)
+            and (:anyStatus = true or r.status in :statuses or
+              (:includeFees = true and r.status = com.homerepair.servicerequest.enums.ServiceRequestStatus.TERMINATED and exists
+                (select b.id from Booking b where b.request = r and b.paymentStatus = com.homerepair.booking.enums.PaymentStatus.PENDING)))
             and (:pattern is null
                  or r.title like :pattern escape '\\'
                  or r.description like :pattern escape '\\')
@@ -57,6 +61,7 @@ public interface ServiceRequestRepository extends JpaRepository<ServiceRequest, 
   Page<ServiceRequest> search(
       Long customerId,
       boolean anyStatus,
+      boolean includeFees,
       Collection<ServiceRequestStatus> statuses,
       String pattern,
       Pageable pageable);

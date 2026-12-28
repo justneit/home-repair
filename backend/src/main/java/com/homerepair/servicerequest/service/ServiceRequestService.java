@@ -108,6 +108,7 @@ public class ServiceRequestService {
         requests.search(
             owner.getId(),
             any,
+            !any && statuses.contains(ServiceRequestStatus.AWAITING_PAYMENT),
             any ? List.of(ServiceRequestStatus.OPEN) : statuses,
             likePattern(query),
             pageable);
@@ -212,7 +213,7 @@ public class ServiceRequestService {
    * quotation is closed and new quotations can be received.
    */
   @Transactional
-  public Detail reopen(AuthenticatedUser principal, Long id) {
+  public Detail reopen(AuthenticatedUser principal, Long id, LocalDateTime preferredAt) {
     var owner = accounts.lock(principal);
     var request =
         requests
@@ -220,7 +221,18 @@ public class ServiceRequestService {
             .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
     Long previousQuotationId = request.getAcceptedQuotationId();
     Instant now = now();
-    request.reopen(owner, now);
+    var local = LocalDateTime.now(clock.withZone(VIETNAM));
+    if (preferredAt != null
+        && (preferredAt.isBefore(local.plusMinutes(30))
+            || preferredAt.toLocalDate().isAfter(local.toLocalDate().plusDays(MAX_SCHEDULE_DAYS))))
+      throw new ApiException(
+          ErrorCode.VALIDATION_ERROR,
+          Map.of(
+              "preferredAt",
+              "Vui lòng chọn giờ hẹn trước ít nhất 30 phút và trong vòng "
+                  + MAX_SCHEDULE_DAYS
+                  + " ngày tới."));
+    request.reopen(owner, now, preferredAt);
     events.publishEvent(new ServiceRequestReopened(request, previousQuotationId, owner, now));
     notifications.matchingRequest(request, now, "reopened:" + previousQuotationId);
     requests.flush();

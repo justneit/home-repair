@@ -16,6 +16,11 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface BookingRepository extends JpaRepository<Booking, Long> {
 
+  boolean existsByWorkerIdAndStatusIn(Long workerId, Collection<BookingStatus> statuses);
+
+  boolean existsByWorkerIdAndPaymentStatus(
+      Long workerId, com.homerepair.booking.enums.PaymentStatus paymentStatus);
+
   /** Locking read. Take the request lock first (lock order: request, booking, worker profile). */
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("select b from Booking b where b.id = :id")

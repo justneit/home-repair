@@ -21,6 +21,7 @@ export type EligibilityIssue =
   | 'NO_SERVICE_AREAS'
   | 'NOT_MATCHING'
   | 'REQUEST_CLOSED'
+  | 'EXPIRED'
   | 'SCHEDULE_CONFLICT';
 export type JobSort = 'NEWEST' | 'BUDGET_DESC' | 'FEWEST_QUOTATIONS';
 export type QuotedFilter = 'ALL' | 'QUOTED' | 'NOT_QUOTED';

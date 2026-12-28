@@ -31,8 +31,8 @@ public class WorkerSchedule {
     return bookings.existsOverlapping(
         workerProfileId,
         BookingStatus.BLOCKING_SCHEDULE,
-        start,
-        start.plus(Duration.ofMinutes(minutes)),
+        start.minus(Duration.ofMinutes(15)),
+        start.plus(Duration.ofMinutes(minutes + 15L)),
         excludeBookingId);
   }
 }

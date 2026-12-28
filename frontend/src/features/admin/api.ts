@@ -322,6 +322,7 @@ export interface RequestDetail {
 }
 
 export interface BookingDetail {
+  inspectionStats?: { inspected: number; increases: number; stopped: number };
   booking: BookingRow;
   wardName: string | null;
   streetAddress: string | null;

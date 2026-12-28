@@ -1,3 +1,6 @@
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { useArrivalCode } from '@/features/bookings/useArrivalCode';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -112,9 +115,12 @@ export function WorkerBookingDetailPage() {
     queryKey: bookingKeys.workerDetail(id),
     queryFn: () => workerBookingsApi.get(id),
     enabled: valid,
-    refetchInterval: navigation
-      ? (current) => (current.state.data?.status === 'ON_THE_WAY' ? 15_000 : false)
-      : false,
+    refetchInterval: (current) =>
+      current.state.data?.status === 'ON_THE_WAY'
+        ? 15000
+        : current.state.data?.status === 'CONFIRMED'
+          ? 60000
+          : false,
     refetchOnWindowFocus: navigation ? 'always' : true,
   });
   const action = useMutation({
@@ -153,7 +159,8 @@ export function WorkerBookingDetailPage() {
         ) {
           setNavigation(true);
         }
-        if (navigation && updated.status !== 'ON_THE_WAY') setNavigation(false);
+        if (navigation && (updated.status !== 'ON_THE_WAY' || updated.codeExpiresAt))
+          setNavigation(false);
         setDialog(null);
         setPanel(null);
         setMessage(success);
@@ -170,7 +177,12 @@ export function WorkerBookingDetailPage() {
           pending={action.isPending}
           error={action.error ?? query.error}
           onReturn={() => setNavigation(false)}
-          onArrive={() => run(() => workerBookingsApi.arrive(id), 'Đã ghi nhận bạn đến nơi.')}
+          onArrive={() =>
+            run(
+              () => workerBookingsApi.arrive(id),
+              'Đã báo khách. Hãy nhập mã khách cung cấp khi gặp mặt.',
+            )
+          }
         />
       </Suspense>
     );
@@ -251,6 +263,8 @@ function BookingDetail({
   openNavigation: () => void;
   run: (call: () => Promise<WorkerBooking>, success: string) => void;
 }) {
+  const [code, setCode] = useState('');
+  const codeActive = useArrivalCode(booking.codeExpiresAt);
   const can = (operation: BookingOperation) => booking.actions.includes(operation);
   const id = booking.id;
   const pendingAdjustment = booking.adjustments.find((item) => item.status === 'PENDING');
@@ -266,7 +280,13 @@ function BookingDetail({
   function primaryAction() {
     if (primary === 'DEPART')
       run(() => workerBookingsApi.depart(id), 'Đã báo khách hàng bạn đang trên đường đến.');
-    if (primary === 'ARRIVE') run(() => workerBookingsApi.arrive(id), 'Đã ghi nhận bạn đến nơi.');
+    if (primary === 'ARRIVE' && codeActive)
+      return run(() => workerBookingsApi.arrive(id, code), 'Đã xác nhận đến nơi.');
+    if (primary === 'ARRIVE')
+      run(
+        () => workerBookingsApi.arrive(id),
+        'Đã báo khách. Hãy nhập mã khách cung cấp khi gặp mặt.',
+      );
     if (primary === 'START_WORK') open({ kind: 'start' });
     if (primary === 'SUBMIT_COMPLETION') setPanel('completion');
   }
@@ -339,7 +359,20 @@ function BookingDetail({
               </CardTitle>
             </CardHeader>
             <CardContent className="grid gap-5">
-              <p className="text-base font-semibold">{WORKER_NEXT_STEP[booking.status]}</p>
+              {!codeActive && (
+                <p className="text-base font-semibold">{WORKER_NEXT_STEP[booking.status]}</p>
+              )}
+              {can('REQUEST_CONTACT') && (
+                <Button
+                  variant="outline"
+                  disabled={pending}
+                  onClick={() =>
+                    run(() => workerBookingsApi.requestContact(id), 'Đã gửi thông báo cho khách.')
+                  }
+                >
+                  Nhắc khách liên hệ
+                </Button>
+              )}
               <dl className="grid gap-3 rounded-2xl border bg-background p-4 text-sm sm:grid-cols-3">
                 <Fact icon={CalendarClock} label="Ngày hẹn">
                   {formatCalendarDate(booking.appointment.date)}
@@ -405,11 +438,7 @@ function BookingDetail({
                       Khách hàng đã từ chối đề xuất #{lastAdjustment.proposalNumber}
                       {lastAdjustment.decisionNote && `: “${lastAdjustment.decisionNote}”`}. Bạn có
                       thể tiếp tục theo giá {formatMoney(booking.price.total)}, đề xuất lại, hoặc
-                      dừng dịch vụ
-                      {booking.price.inspectionFee
-                        ? ` (thu phí kiểm tra ${formatMoney(booking.price.inspectionFee)})`
-                        : ''}
-                      .
+                      dừng dịch vụ mà không thu phí kiểm tra.
                     </p>
                     <Button
                       variant="outline"
@@ -457,6 +486,23 @@ function BookingDetail({
                 </PendingReschedule>
               )}
 
+              {codeActive && primary === 'ARRIVE' && (
+                <div className="grid gap-2">
+                  <Label htmlFor="arrival-code">Mã xác nhận đến nơi từ khách</Label>
+                  <Input
+                    id="arrival-code"
+                    autoComplete="one-time-code"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={code}
+                    onChange={(event) => setCode(event.target.value.replace(/[^0-9]/g, ''))}
+                  />
+                  <p className="text-sm">
+                    Mã có hiệu lực 15 phút. Nếu chưa gặp khách, hãy liên hệ và chờ ít nhất 15 phút
+                    kể từ giờ hẹn và lúc báo đến.
+                  </p>
+                </div>
+              )}
               {primaryConfig && panel !== 'completion' && (
                 <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-card p-3 lg:static lg:z-auto lg:border-0 lg:bg-transparent lg:p-0">
                   {error ? (
@@ -467,17 +513,21 @@ function BookingDetail({
                   <Button
                     size="lg"
                     className="w-full lg:w-auto"
-                    disabled={pending}
+                    disabled={pending || (codeActive && code.length !== 6)}
                     onClick={primaryAction}
                   >
                     <primaryConfig.icon aria-hidden="true" />
-                    {pending ? 'Đang cập nhật…' : primaryConfig.label}
+                    {pending
+                      ? 'Đang cập nhật…'
+                      : codeActive
+                        ? 'Xác nhận mã đến nơi'
+                        : primaryConfig.label}
                   </Button>
                 </div>
               )}
 
               {booking.status === 'CONFIRMED' && <BookingMapPreview booking={booking} />}
-              {booking.status === 'ON_THE_WAY' && (
+              {booking.status === 'ON_THE_WAY' && !codeActive && (
                 <Button variant="outline" className="w-fit" onClick={openNavigation}>
                   <Navigation aria-hidden="true" /> Mở dẫn đường
                 </Button>
@@ -807,13 +857,7 @@ function Dialogs({
               ? 'Dừng vì không thống nhất giá?'
               : 'Không thể sửa, dừng dịch vụ?'
           }
-          detail={
-            dialog.type === 'ADJUSTMENT_REJECTED' && booking.price.inspectionFee
-              ? `Dịch vụ sẽ dừng; khách hàng thanh toán phí kiểm tra đã thỏa thuận ${formatMoney(
-                  booking.price.inspectionFee,
-                )}.`
-              : 'Dịch vụ sẽ dừng và không phát sinh phí cho khách hàng.'
-          }
+          detail="Dịch vụ sẽ dừng và không phát sinh phí cho khách hàng."
           action="Dừng dịch vụ"
           pendingLabel="Đang dừng…"
           onSubmit={(reason) =>

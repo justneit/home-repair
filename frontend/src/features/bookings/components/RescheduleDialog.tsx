@@ -39,6 +39,8 @@ export function RescheduleDialog({
     if (!date || date < today) next.date = 'Chọn ngày từ hôm nay trở đi.';
     else if (date > addDays(today, 60)) next.date = 'Chỉ hẹn trong vòng 60 ngày tới.';
     if (!time) next.time = 'Chọn giờ hẹn.';
+    else if (Date.parse(`${date}T${time}+07:00`) < Date.now() + 30 * 60000)
+      next.time = 'Vui lòng đặt lịch trước ít nhất 30 phút.';
     if (date === appointment.date && `${time}:00` === appointment.time)
       next.date = 'Thời gian mới cần khác lịch hiện tại.';
     if (reason.trim().length < 5) next.reason = 'Vui lòng nhập lý do (ít nhất 5 ký tự).';

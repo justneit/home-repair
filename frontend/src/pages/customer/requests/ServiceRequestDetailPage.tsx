@@ -1,3 +1,6 @@
+import { getApiError } from '@/features/auth/lib/error-messages';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { BookingReview } from '@/features/reviews/Reviews';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ban, Info, Pencil, RotateCcw, UserCheck } from 'lucide-react';
@@ -60,6 +63,12 @@ export function ServiceRequestDetailPage() {
     queryKey: bookingKeys.forRequest(request?.id ?? 0),
     queryFn: () => customerBookingsApi.listForRequest(request?.id ?? 0),
     enabled: Boolean(request) && hadBooking,
+    refetchInterval: (query) =>
+      query.state.data?.[0]?.status === 'ON_THE_WAY'
+        ? 10000
+        : query.state.data?.[0]?.status === 'CONFIRMED'
+          ? 60000
+          : false,
   });
   const list = bookings.data ?? [];
   // While the request is open again, every booking belongs to an earlier, cancelled attempt.
@@ -254,7 +263,7 @@ function StatusNotice({
           </p>
           {request.reopenable && (
             <Button onClick={onReopen}>
-              <RotateCcw aria-hidden="true" /> Mở lại yêu cầu
+              <RotateCcw aria-hidden="true" /> Mở lại yêu cầu để tìm thợ khác
             </Button>
           )}
         </div>
@@ -290,8 +299,12 @@ function ReopenDialog({
   onReopened: () => void;
 }) {
   const client = useQueryClient();
+  const [preferredAt, setPreferredAt] = useState('');
   const reopen = useMutation({
-    mutationFn: () => serviceRequestsApi.reopen(request.id),
+    mutationFn: () =>
+      preferredAt
+        ? serviceRequestsApi.reopen(request.id, preferredAt)
+        : serviceRequestsApi.reopen(request.id),
     async onSuccess(updated) {
       client.setQueryData(serviceRequestKeys.detail(updated.id), updated);
       await Promise.all([
@@ -305,7 +318,7 @@ function ReopenDialog({
   return (
     <ConfirmDialog
       title="Mở lại yêu cầu?"
-      detail="Yêu cầu sẽ trở lại trạng thái nhận báo giá với cùng nội dung. Lịch hẹn đã hủy vẫn được lưu trong lịch sử."
+      detail="Thợ phù hợp sẽ được thông báo. Để trống giờ mới nếu lịch của bạn linh hoạt. Lịch hẹn đã hủy vẫn được lưu trong lịch sử."
       action="Mở lại yêu cầu"
       actionVariant="default"
       pendingLabel="Đang mở lại…"
@@ -316,7 +329,20 @@ function ReopenDialog({
       onConfirm={() => {
         if (!reopen.isPending) reopen.mutate();
       }}
-    />
+    >
+      <Label htmlFor="replacement-date">Giờ mong muốn mới (giờ Việt Nam)</Label>
+      <Input
+        id="replacement-date"
+        type="datetime-local"
+        value={preferredAt}
+        onChange={(event) => setPreferredAt(event.target.value)}
+      />
+      {getApiError(reopen.error)?.fieldErrors?.preferredAt && (
+        <p role="alert" className="text-sm text-destructive">
+          {getApiError(reopen.error)?.fieldErrors?.preferredAt}
+        </p>
+      )}
+    </ConfirmDialog>
   );
 }
 

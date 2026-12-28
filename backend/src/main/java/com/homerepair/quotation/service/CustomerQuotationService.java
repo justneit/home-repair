@@ -130,6 +130,7 @@ public class CustomerQuotationService {
     finance.require(profile.getId(), finance.estimateCommission(chosen.getLaborCost()));
 
     Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
+    if (expired(chosen, now)) throw new ApiException(ErrorCode.QUOTATION_EXPIRED);
     for (Quotation competing : active) {
       if (competing != chosen) {
         competing.close(QuotationClosedReason.ANOTHER_ACCEPTED, owner, now);
@@ -180,9 +181,19 @@ public class CustomerQuotationService {
         .orElseGet(() -> new ApiException(ErrorCode.NOT_FOUND));
   }
 
+  private static boolean expired(Quotation quote, Instant now) {
+    return com.homerepair.booking.entity.Booking.instantOf(
+                quote.getAppointmentDate(), quote.getAppointmentTime())
+            .isBefore(now.plus(30, ChronoUnit.MINUTES))
+        || !now.isBefore(quote.getUpdatedAt().plus(48, ChronoUnit.HOURS));
+  }
+
   private CustomerView view(Quotation quotation, ServiceRequest request) {
     Worker worker = eligibility.of(quotation.getWorker());
-    Issue issue = quotation.isActive() ? worker.issueFor(request, false) : null;
+    Issue issue =
+        quotation.isActive() && expired(quotation, clock.instant())
+            ? Issue.EXPIRED
+            : quotation.isActive() ? worker.issueFor(request, false) : null;
     if (issue == null
         && quotation.isActive()
         && schedule.conflicts(

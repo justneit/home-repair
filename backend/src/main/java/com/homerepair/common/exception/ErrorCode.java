@@ -45,6 +45,9 @@ public enum ErrorCode {
       HttpStatus.CONFLICT, "The action is not allowed in the current quotation status"),
   QUOTATION_ALREADY_SUBMITTED(
       HttpStatus.CONFLICT, "You already have an active quotation for this request"),
+  QUOTATION_EXPIRED(HttpStatus.CONFLICT, "Quotation expired"),
+  WORKER_HAS_OPEN_BOOKINGS(HttpStatus.CONFLICT, "Resolve outstanding bookings before revocation"),
+  BOOKING_CODE_INVALID(HttpStatus.CONFLICT, "Invalid or expired arrival code"),
   QUOTATION_CHANGED(
       HttpStatus.CONFLICT, "The quotation was changed by the worker; review it again"),
   QUOTATION_WORKER_INELIGIBLE(

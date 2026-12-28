@@ -226,6 +226,15 @@ public class AdminDashboardService {
     List<Task> tasks = new ArrayList<>();
     tasks.add(
         new Task(
+            "overdueConfirmation",
+            "Chờ nghiệm thu từ 48 giờ",
+            reports.count(
+                "SELECT COUNT(*) FROM bookings WHERE status='AWAITING_CONFIRMATION' AND completion_submitted_at <= DATE_SUB(:now, INTERVAL 48 HOUR)",
+                at),
+            "/admin/bookings?status=OVERDUE_CONFIRMATION",
+            true));
+    tasks.add(
+        new Task(
             "verifications",
             "Hồ sơ thợ chờ duyệt",
             count("SELECT COUNT(*) FROM worker_verification_applications WHERE status = 'PENDING'"),

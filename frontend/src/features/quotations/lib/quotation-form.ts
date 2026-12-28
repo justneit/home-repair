@@ -55,11 +55,14 @@ export const quotationFormSchema = z
     }
     if (values.appointmentDate && values.appointmentTime) {
       const now = vietnamNow();
-      if (`${values.appointmentDate}T${values.appointmentTime}` <= `${now.date}T${now.time}`) {
+      if (
+        Date.parse(`${values.appointmentDate}T${values.appointmentTime}+07:00`) <
+        Date.now() + 30 * 60000
+      ) {
         context.addIssue({
           code: 'custom',
           path: ['appointmentDate'],
-          message: 'Thời gian hẹn phải sau thời điểm hiện tại.',
+          message: 'Vui lòng đặt lịch trước ít nhất 30 phút.',
         });
       } else if (values.appointmentDate > addDays(now.date, MAX_APPOINTMENT_DAYS)) {
         context.addIssue({

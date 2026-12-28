@@ -4,6 +4,8 @@ package com.homerepair.booking.enums;
 public enum BookingAction {
   CREATED,
   DEPARTED,
+  CONTACT_REQUESTED,
+  CHECKED_IN,
   ARRIVED,
   WORK_STARTED,
   ADJUSTMENT_PROPOSED,

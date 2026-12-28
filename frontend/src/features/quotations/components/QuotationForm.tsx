@@ -123,7 +123,7 @@ export function QuotationForm({
         </div>
         <FormField
           id="q-inspection"
-          label="Phí kiểm tra nếu khách không sửa (₫, không bắt buộc)"
+          label="Phí kiểm tra nếu khách chủ động dừng (₫, không bắt buộc)"
           error={errors.inspectionFee?.message}
         >
           <Input

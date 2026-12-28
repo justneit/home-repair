@@ -138,6 +138,8 @@ public class CustomerServiceRequestController {
     return service.update(principal, id, data, attachments);
   }
 
+  public record Reopen(java.time.LocalDateTime preferredAt) {}
+
   @PostMapping("/{id}/reopen")
   @Operation(
       summary = "Reopen a request whose worker cancelled before starting",
@@ -149,8 +151,10 @@ public class CustomerServiceRequestController {
       description = "SERVICE_REQUEST_STATUS_CONFLICT",
       content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
   public Detail reopen(
-      @AuthenticationPrincipal AuthenticatedUser principal, @PathVariable Long id) {
-    return service.reopen(principal, id);
+      @AuthenticationPrincipal AuthenticatedUser principal,
+      @PathVariable Long id,
+      @RequestBody(required = false) Reopen form) {
+    return service.reopen(principal, id, form == null ? null : form.preferredAt());
   }
 
   @PostMapping("/{id}/cancel")

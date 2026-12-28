@@ -68,6 +68,16 @@ public class BookingAdjustment {
   @Column(name = "reason", nullable = false, length = 1000, updatable = false)
   private String reason;
 
+  private String evidenceKey;
+
+  @Column(length = 64)
+  private String evidenceType;
+
+  public void attachEvidence(String key, String type) {
+    evidenceKey = key;
+    evidenceType = type;
+  }
+
   @ManyToOne(fetch = FetchType.LAZY, optional = false)
   @JoinColumn(name = "proposed_by_id", nullable = false, updatable = false)
   private User proposedBy;

@@ -10,9 +10,9 @@ public enum ClosureReason {
   WORKER_NO_SHOW,
   /** The worker cannot carry out the repair. No inspection fee. */
   UNABLE_TO_REPAIR,
-  /** The customer rejected the necessary adjustment; the agreed inspection fee applies. */
+  /** The customer rejected the necessary adjustment; no unilateral fee. */
   ADJUSTMENT_REJECTED,
-  /** The customer declined the repair after the inspection; the agreed inspection fee applies. */
+  /** The customer declined the repair after the inspection; the agreed fee applies. */
   CUSTOMER_DECLINED,
   DISPUTE,
   /**
@@ -28,6 +28,6 @@ public enum ClosureReason {
 
   /** Whether the agreed inspection fee becomes payable (the inspection actually happened). */
   public boolean chargesInspectionFee() {
-    return this == ADJUSTMENT_REJECTED || this == CUSTOMER_DECLINED;
+    return this == CUSTOMER_DECLINED;
   }
 }

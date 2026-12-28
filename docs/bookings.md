@@ -10,6 +10,25 @@ one worker) are separate entities. A request has at most one live booking (`acti
 unique key); after a worker cancellation the customer can reopen the request and a later
 acceptance creates a new booking, so earlier bookings stay in the history.
 
+## Scheduling and arrival rules
+
+Quotes expire 48 hours after submission or revision. Acceptance and schedule changes require at
+least 30 minutes of lead time. Allow 15 minutes between jobs. Times are local to Vietnam.
+
+- Departure opens two hours before the appointment. From 30 minutes before the appointment,
+  POST to `/arrive` without a body to check in. The booking remains `ON_THE_WAY`.
+  The customer sees a six-digit code on the booking, valid for 15 minutes. Share it only after
+  meeting the worker. POST `{"code":"123456"}` to the same route to confirm. Five wrong
+  attempts lock the code. Request a new code once the 15-minute window ends.
+- Both parties can POST to `/request-contact` on their booking once per 15 minutes near the
+  appointment. Each request sends an in-app notification and records a timeline entry.
+- Reminders run every five minutes. They cover the hour before the appointment, the scheduled
+  start, open requests without quotes after 24 hours, and pending reports after 2, 24 and
+  48 hours. Admins see a queue from 48 hours and receive a notice at 72 hours.
+  There is no automatic approval or collection.
+- Resolve active bookings, pending payments and disputed bookings before revoking approval.
+- Schema changes are in `V20261228132000__booking_arrival_and_adjustment_evidence.sql`.
+
 ## Creation (acceptance)
 
 `CustomerQuotationService.accept` publishes `QuotationAccepted` inside its transaction;
@@ -47,7 +66,7 @@ appointment as the application reads it.
 | Booking status | Meaning | Request status |
 | --- | --- | --- |
 | `CONFIRMED` | Appointment confirmed | `ASSIGNED` |
-| `ON_THE_WAY` | Worker departed | `ASSIGNED` |
+| `ON_THE_WAY` | Departed or waiting for a code | `IN_PROGRESS` |
 | `ARRIVED` | Worker on site, inspecting | `IN_PROGRESS` |
 | `IN_PROGRESS` | Repair under the approved price | `IN_PROGRESS` |
 | `AWAITING_CONFIRMATION` | Report submitted, customer reviews | `IN_PROGRESS` |
@@ -71,9 +90,9 @@ Exceptional cases (all require a reason of 5–500 characters):
 | Cancel | customer | `CONFIRMED`, `ON_THE_WAY` | `CANCELLED` (`CUSTOMER_CANCELLED`); request `CANCELLED` |
 | Cancel | worker | `CONFIRMED`, `ON_THE_WAY` | `CANCELLED` (`WORKER_CANCELLED`); request `WORKER_CANCELLED` |
 | Worker no-show | customer | before execution, ≥ 30 min after the start | `CANCELLED` (`WORKER_NO_SHOW`); request `WORKER_CANCELLED` |
-| Customer no-show | worker | `ARRIVED`, start time reached | `CANCELLED` (`CUSTOMER_NO_SHOW`); request `CANCELLED` |
+| Customer no-show | worker | `ON_THE_WAY`, 15 minutes after both check-in and scheduled start | `CANCELLED` (`CUSTOMER_NO_SHOW`); request `CANCELLED` |
 | Unable to repair | worker | `ARRIVED`, `IN_PROGRESS` | `TERMINATED`, no fee |
-| Adjustment rejected | worker | latest adjustment rejected | `TERMINATED`, agreed inspection fee payable |
+| Adjustment rejected | worker | latest adjustment rejected | `TERMINATED`, no fee |
 | Decline repair | customer | `ARRIVED` (after the inspection, before work starts) | `TERMINATED`, agreed inspection fee payable |
 | Dispute | either | `ARRIVED`, `IN_PROGRESS`, `AWAITING_CONFIRMATION` | `DISPUTED` |
 
@@ -94,12 +113,18 @@ are not resolved by the system.
 - After a rejection the worker may continue under the current price, propose again, or terminate
   with `ADJUSTMENT_REJECTED`.
 - The inspection fee is charged only when it was part of the accepted quotation and the worker was
-  on site (`ADJUSTMENT_REJECTED`, `CUSTOMER_DECLINED`).
+  on site and the customer explicitly declined (`CUSTOMER_DECLINED`). Pending inspection
+  fees appear in the payment filter even when the booking is terminated.
+- A higher total requires a photo. Submit multipart `data` (JSON) and `evidence` (image).
+  JSON remains available for other changes. The customer can GET
+  `/bookings/{id}/adjustments/{aid}/evidence`. Higher commission requires sufficient
+  additional capacity under the wallet lock. Admin booking details show the worker's
+  share of inspected jobs with proposed increases and the share subsequently stopped.
 
 ## Appointment changes
 
-Either side may propose a new date/time in `CONFIRMED` (same duration, in the future, at most 60
-days ahead). The other side accepts or rejects it; the proposer may withdraw it. Accepting locks the
+Either side may propose a new date/time in `CONFIRMED` or after a reported issue in `IN_PROGRESS` (same duration, at least 30 minutes ahead, at most 60
+days ahead). Pending follow-up proposals block completion and price changes. The other side accepts or rejects it; the proposer may withdraw it. Accepting locks the
 worker profile and re-checks overlaps (409 `BOOKING_SCHEDULE_CONFLICT`). The worker cannot depart
 while a proposal is pending (409 `BOOKING_RESCHEDULE_PENDING`). All proposals are kept.
 
@@ -150,7 +175,7 @@ Customer (`/api/v1/customer`):
 | `POST /bookings/{id}/completion/confirm` | — | → `AWAITING_PAYMENT` |
 | `POST /bookings/{id}/completion/report-issue` | `{reason}` | → `IN_PROGRESS` |
 | `GET /bookings/{id}/photos/{photoId}` | — | private photo |
-| `POST /service-requests/{id}/reopen` | — | after `WORKER_CANCELLED` |
+| `POST /service-requests/{id}/reopen` | optional `{preferredAt}` (Vietnam local datetime), otherwise flexible | after `WORKER_CANCELLED` |
 
 Worker (`/api/v1/worker/bookings`):
 
@@ -206,17 +231,8 @@ Migrations: `V20261205100000__create_bookings_tables.sql` (also widens
 `ck_service_requests_status` and `ck_quotations_closed_reason`) and
 `V20261205100100__backfill_bookings_for_assigned_requests.sql`.
 
-## Integration points for later modules
+## Related modules and limitations
 
-- **Payment and commission:** implemented by the finance module ([Financial system](finance.md)).
-- **Disputes:** `DISPUTED` bookings wait for an admin resolution module; none exists yet.
-- **Notifications / chat:** subscribe to the booking events; none are sent now.
-- **Reviews:** see [eligibility and deadlines](reviews.md) for completed bookings.
-
-## Known limitations
-
-- No notifications or chat: the other side sees changes when they open or refresh the page.
-- No GPS tracking; "on the way" and "arrived" are reported by the worker.
-- Disputes are only recorded; there is no admin UI to resolve them.
-- No automatic no-show detection or fees; time-based rules use the server clock in Vietnam time.
-- The worker calendar loads at most 100 bookings per month.
+See [administration](admin.md), [communication](chat-and-notifications.md), [finance](finance.md)
+and [reviews](reviews.md). Arrival uses an in-person code. GPS is optional for navigation.
+No-show reports are manual. The worker calendar loads at most 100 bookings per month.

@@ -43,7 +43,9 @@ export const ISSUE_LABEL: Record<EligibilityIssue, string> = {
   NO_SERVICE_AREAS: 'Bạn chưa chọn khu vực phục vụ theo phường, xã.',
   NOT_MATCHING: 'Yêu cầu không còn thuộc dịch vụ hoặc khu vực của bạn.',
   REQUEST_CLOSED: 'Yêu cầu đã đóng, không nhận báo giá mới.',
-  SCHEDULE_CONFLICT: 'Bạn đã có lịch hẹn khác trùng với thời gian của báo giá này.',
+  EXPIRED: 'Báo giá đã hết hạn. Hãy nhắn thợ cập nhật báo giá và lịch hẹn.',
+  SCHEDULE_CONFLICT:
+    'Bạn đã có lịch hẹn khác trùng hoặc cách dưới 15 phút so với thời gian của báo giá này.',
 };
 
 /** Why a customer cannot choose a quotation (customer-facing). */
@@ -55,7 +57,8 @@ export const UNAVAILABLE_REASON_LABEL: Record<EligibilityIssue, string> = {
   NO_SERVICE_AREAS: 'Thợ không còn phục vụ khu vực này.',
   NOT_MATCHING: 'Thợ không còn phục vụ dịch vụ hoặc khu vực này.',
   REQUEST_CLOSED: 'Yêu cầu đã đóng.',
-  SCHEDULE_CONFLICT: 'Thợ đã có lịch hẹn khác trùng với thời gian này.',
+  EXPIRED: 'Báo giá đã hết hạn. Hãy nhắn thợ cập nhật báo giá và lịch hẹn.',
+  SCHEDULE_CONFLICT: 'Thợ đã có lịch hẹn khác trùng hoặc cách dưới 15 phút so với thời gian này.',
 };
 
 export const JOB_SORT_OPTIONS: { value: JobSort; label: string }[] = [

@@ -218,8 +218,9 @@ class AdminSystemIntegrationTest extends AbstractIntegrationTest {
     assertThat(get("/api/v1/admin/reports/users?granularity=YEAR", admin)).hasStatusOk();
     assertThat(get("/api/v1/admin/dashboard", admin))
         .bodyJson()
-        .extractingPath("$.tasks.length()")
-        .isEqualTo(10);
+        .extractingPath("$.tasks[*].key")
+        .asList()
+        .contains("overdueConfirmation");
   }
 
   // --- disputes
@@ -451,9 +452,16 @@ class AdminSystemIntegrationTest extends AbstractIntegrationTest {
 
   private int startedBooking(String customer, String worker, long labor) {
     int booking = confirmedBooking(customer, worker, labor);
-    for (String step : List.of("depart", "arrive", "start")) {
-      assertThat(post(WORKER_BOOKINGS + "/" + booking + "/" + step, worker, null)).hasStatusOk();
-    }
+    jdbc.update(
+        "UPDATE bookings SET starts_at=UTC_TIMESTAMP(),ends_at=UTC_TIMESTAMP()+INTERVAL 1 HOUR WHERE id=?",
+        booking);
+    String url = WORKER_BOOKINGS + "/" + booking;
+    assertThat(post(url + "/depart", worker, null)).hasStatusOk();
+    assertThat(post(url + "/arrive", worker, null)).hasStatusOk();
+    String code =
+        jdbc.queryForObject("SELECT arrival_code FROM bookings WHERE id=?", String.class, booking);
+    assertThat(post(url + "/arrive", worker, "{\"code\":\"" + code + "\"}")).hasStatusOk();
+    assertThat(post(url + "/start", worker, null)).hasStatusOk();
     return booking;
   }
 

@@ -1,9 +1,10 @@
 # Homivo job discovery and quotations
 
 Approved workers discover open requests that match them and send quotations. Customers compare
-the quotations on their request page and accept one; the worker is then assigned. Bookings,
-on-site price adjustments, chat, payments, worker balances, commission collection and reviews are
-**not** implemented.
+the quotations on their request page and accept one. This creates a [booking](bookings.md).
+A quotation becomes unavailable (`EXPIRED`) 48 hours after its last revision or when less than
+30 minutes remain before the appointment. The worker can revise it on an open request.
+The parties can use chat to arrange a new time. Leave at least 15 minutes between appointments.
 
 Backend module: `com.homerepair.quotation`. Frontend feature: `src/features/quotations/`.
 
@@ -212,7 +213,6 @@ Quotations and their history are never deleted.
 
 - Quotations whose appointment overlaps one of the worker's bookings cannot be submitted or
   accepted (`SCHEDULE_CONFLICT`); the worker must pick another time.
-- No notifications: customers and workers see changes when they open or refresh the pages.
 - Job search uses `LIKE` on title and description; there is no geographic distance matching, only
   administrative ward/province matching.
 - A worker whose verification is revoked loses access to all worker endpoints, including their

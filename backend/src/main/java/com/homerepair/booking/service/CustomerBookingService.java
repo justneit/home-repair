@@ -83,6 +83,10 @@ public class CustomerBookingService {
         principal, id, (booking, actor, now) -> booking.cancel(reason.strip(), actor, now));
   }
 
+  public CustomerView requestContact(AuthenticatedUser principal, Long id) {
+    return change(principal, id, (booking, actor, now) -> booking.requestContact(actor, now));
+  }
+
   public CustomerView reportNoShow(AuthenticatedUser principal, Long id, String reason) {
     return change(
         principal, id, (booking, actor, now) -> booking.reportNoShow(reason.strip(), actor, now));
@@ -172,6 +176,21 @@ public class CustomerBookingService {
             .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
     CompletionPhoto photo = findPhoto(booking, photoId);
     return new PhotoContent(photos.read(photo), photo.getContentType(), filename(photo));
+  }
+
+  @Transactional(readOnly = true)
+  public PhotoContent evidence(AuthenticatedUser principal, Long id, Long adjustmentId) {
+    var owner = accounts.read(principal);
+    var item =
+        bookings.findByIdAndCustomerId(id, owner.getId()).stream()
+            .flatMap(booking -> booking.getAdjustments().stream())
+            .filter(a -> a.getId().equals(adjustmentId) && a.getEvidenceKey() != null)
+            .findFirst()
+            .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+    return new PhotoContent(
+        photos.readEvidence(item.getEvidenceKey()),
+        item.getEvidenceType(),
+        "hien-trang-" + adjustmentId);
   }
 
   static CompletionPhoto findPhoto(Booking booking, Long photoId) {

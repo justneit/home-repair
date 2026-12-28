@@ -2,8 +2,7 @@
 
 Customers publish repair requests for free. This document covers creating, viewing, editing and
 cancelling requests. Job discovery, quotations and accepting a worker are described in
-[quotations.md](quotations.md). Bookings, chat, payments, commission collection and reviews are not
-implemented.
+[quotations.md](quotations.md). Accepted quotations create [bookings](bookings.md).
 
 ## Frontend routes
 
@@ -40,7 +39,7 @@ other customers' requests return `404`.
 | `GET /{id}` | — | `200` detail including `attachments` and `events` |
 | `PUT /{id}` | multipart: JSON part `data` + optional new `attachments` | `200` detail; `409 SERVICE_REQUEST_STATUS_CONFLICT` if not OPEN, `409 SERVICE_REQUEST_HAS_ACTIVE_QUOTATIONS` while quotations are active |
 | `POST /{id}/cancel` | `{"reason": "…"}` (5–500 chars) | `200` detail, active quotations are closed; `409` unless `OPEN` or `WORKER_CANCELLED` (booked requests are cancelled through the booking) |
-| `POST /{id}/reopen` | — | `200` detail; `WORKER_CANCELLED → OPEN` (`reopenable` in the detail); `409` otherwise |
+| `POST /{id}/reopen` | optional `{preferredAt}` (Vietnam local datetime), otherwise flexible | `200` detail; `WORKER_CANCELLED → OPEN` (`reopenable` in the detail); `409` otherwise |
 | `GET /{id}/attachments/{attachmentId}` | — | file bytes, `no-store`, `nosniff`, sandbox CSP |
 
 `data`:

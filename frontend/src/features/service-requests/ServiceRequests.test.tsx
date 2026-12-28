@@ -144,7 +144,9 @@ describe('service requests', () => {
     await fillNeeds();
     fireEvent.click(screen.getByRole('button', { name: /Tiếp tục/ }));
     const prompt = within(await screen.findByRole('region', { name: /Đăng nhập để tiếp tục/ }));
-    expect(loadDraft()).toMatchObject({ step: 1, values: { categoryId: '2' } });
+    await waitFor(() =>
+      expect(loadDraft()).toMatchObject({ step: 1, values: { categoryId: '2' } }),
+    );
 
     vi.mocked(authApi.login).mockResolvedValue(makeAuthResponse('CUSTOMER'));
     expect(prompt.getByRole('link', { name: 'Tạo tài khoản' })).toHaveAttribute(

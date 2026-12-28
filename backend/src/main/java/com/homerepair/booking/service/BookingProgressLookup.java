@@ -37,7 +37,8 @@ class BookingProgressLookup implements RequestProgressLookup {
 
   private static Progress progress(Booking booking) {
     boolean actionRequired =
-        booking.getStatus() == BookingStatus.AWAITING_CONFIRMATION
+        booking.getPaymentStatus() == com.homerepair.booking.enums.PaymentStatus.PENDING
+            || booking.getStatus() == BookingStatus.AWAITING_CONFIRMATION
             || booking.pendingAdjustment().isPresent()
             || booking
                 .pendingReschedule()

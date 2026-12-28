@@ -67,6 +67,29 @@ class BookingPhotos {
     }
   }
 
+  void evidence(com.homerepair.booking.entity.BookingAdjustment adjustment, MultipartFile upload) {
+    if (upload == null || upload.isEmpty()) {
+      if (adjustment.getTotal() > adjustment.getPreviousTotal())
+        throw new com.homerepair.common.exception.ApiException(
+            com.homerepair.common.exception.ErrorCode.VALIDATION_ERROR,
+            Map.of("evidence", "Cần ảnh hiện trạng khi tăng giá."));
+      return;
+    }
+    var errors = new HashMap<String, String>();
+    var files = validate(List.of(upload), "evidence", errors);
+    if (!errors.isEmpty())
+      throw new com.homerepair.common.exception.ApiException(
+          com.homerepair.common.exception.ErrorCode.VALIDATION_ERROR, errors);
+    var file = files.getFirst();
+    var clean =
+        PhotoSanitizer.withoutMetadata(file.content(), file.kind(), MAX_PHOTO_SIDE, "evidence");
+    adjustment.attachEvidence(storage.store(STORAGE_AREA, clean), clean.kind().contentType());
+  }
+
+  byte[] readEvidence(String key) {
+    return storage.read(key);
+  }
+
   byte[] read(CompletionPhoto photo) {
     return storage.read(photo.getStorageKey());
   }

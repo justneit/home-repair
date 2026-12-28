@@ -226,12 +226,16 @@ public class ServiceRequest {
    * quotation stay in the quotation and booking history; the caller closes the accepted quotation
    * in the same transaction.
    */
-  public void reopen(User actor, Instant now) {
+  public void reopen(User actor, Instant now, java.time.LocalDateTime preferredAt) {
     ServiceRequestStatus from = status;
     if (from != ServiceRequestStatus.WORKER_CANCELLED) {
       throw new ApiException(ErrorCode.SERVICE_REQUEST_STATUS_CONFLICT);
     }
     transitionTo(ServiceRequestStatus.OPEN);
+    scheduleType = preferredAt == null ? ScheduleType.FLEXIBLE : ScheduleType.SPECIFIC;
+    preferredDate = preferredAt == null ? null : preferredAt.toLocalDate();
+    preferredTime =
+        preferredAt == null ? null : preferredAt.toLocalTime().withSecond(0).withNano(0);
     assignedWorker = null;
     acceptedQuotationId = null;
     assignedAt = null;

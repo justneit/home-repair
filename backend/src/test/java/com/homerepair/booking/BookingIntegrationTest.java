@@ -58,6 +58,7 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
   @Autowired private CustomerQuotationService customerQuotations;
   @Autowired private DataSource dataSource;
   @Autowired private ChatCleanup cleanup;
+  @Autowired private com.homerepair.booking.service.BookingReminders reminders;
   @Autowired private JwtProperties jwtProperties;
 
   @Value("${local.server.port}")
@@ -140,20 +141,29 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
         .extractingPath("$.customerContact.contactPhone")
         .isEqualTo("0902345678");
     assertThat(detail).bodyJson().extractingPath("$.earnings.commissionAmount").isEqualTo(30_000);
-    assertThat(detail).bodyJson().extractingPath("$.actions").asList().contains("DEPART");
+    assertThat(detail).bodyJson().extractingPath("$.actions").asList().doesNotContain("DEPART");
 
     // Transitions must follow the workflow.
     assertThat(post(WORKER_BOOKINGS + "/" + booking + "/arrive", worker, null))
         .bodyJson()
         .extractingPath("$.code")
         .isEqualTo("BOOKING_STATUS_CONFLICT");
-    assertThat(post(WORKER_BOOKINGS + "/" + booking + "/depart", worker, null)).hasStatusOk();
+    assertThat(post(WORKER_BOOKINGS + "/" + booking + "/depart", worker, null))
+        .hasStatus(HttpStatus.CONFLICT);
+    depart(worker, booking);
     assertThat(status(request)).isEqualTo("IN_PROGRESS");
-    assertThat(post(WORKER_BOOKINGS + "/" + booking + "/arrive", worker, null)).hasStatusOk();
 
+    assertThat(
+            post(
+                WORKER_BOOKINGS + "/" + booking + "/adjustments",
+                worker,
+                """
+                {"laborCost":400000,"materialCost":200000,"reason":"Cần thay thêm một đoạn ống."}
+                """))
+        .hasStatus(HttpStatus.BAD_REQUEST);
     // Adjustment after inspection: work cannot start before the customer decides.
     var proposed =
-        post(
+        withEvidence(
             WORKER_BOOKINGS + "/" + booking + "/adjustments",
             worker,
             """
@@ -162,6 +172,11 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
             """);
     assertThat(proposed).hasStatusOk();
     int adjustment = json(proposed, "$.adjustments[0].id");
+    assertThat(
+            get(
+                CUSTOMER_BOOKINGS + "/" + booking + "/adjustments/" + adjustment + "/evidence",
+                customer))
+        .hasStatusOk();
     assertThat(post(WORKER_BOOKINGS + "/" + booking + "/start", worker, null))
         .bodyJson()
         .extractingPath("$.code")
@@ -178,6 +193,24 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
                 worker,
                 null))
         .hasStatus(HttpStatus.FORBIDDEN);
+    jdbc.update(
+        "UPDATE worker_wallets SET status='FROZEN' WHERE worker_profile_id=(SELECT worker_profile_id FROM bookings WHERE id=?)",
+        booking);
+    assertThat(
+            post(
+                CUSTOMER_BOOKINGS + "/" + booking + "/adjustments/" + adjustment + "/approve",
+                customer,
+                null))
+        .bodyJson()
+        .extractingPath("$.code")
+        .isEqualTo("WORKER_FINANCIALLY_RESTRICTED");
+    assertThat(get(CUSTOMER_BOOKINGS + "/" + booking, customer))
+        .bodyJson()
+        .extractingPath("$.price.total")
+        .isEqualTo(420_000);
+    jdbc.update(
+        "UPDATE worker_wallets SET status='ACTIVE' WHERE worker_profile_id=(SELECT worker_profile_id FROM bookings WHERE id=?)",
+        booking);
     var approved =
         post(
             CUSTOMER_BOOKINGS + "/" + booking + "/adjustments/" + adjustment + "/approve",
@@ -222,6 +255,24 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
     assertThat(post(CUSTOMER_BOOKINGS + "/" + booking + "/completion/confirm", otherCustomer, null))
         .hasStatus(HttpStatus.NOT_FOUND);
 
+    for (int hours : List.of(2, 24, 48, 72)) {
+      jdbc.update(
+          "UPDATE bookings SET completion_submitted_at=UTC_TIMESTAMP()-INTERVAL ? HOUR WHERE id=?",
+          hours,
+          booking);
+      reminders.send();
+      reminders.send();
+    }
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM in_app_notifications WHERE event_key LIKE ?",
+                Integer.class,
+                "booking:" + booking + ":review:%"))
+        .isEqualTo(4);
+    assertThat(get("/api/v1/admin/bookings?status=OVERDUE_CONFIRMATION", admin))
+        .bodyJson()
+        .extractingPath("$.items[0].id")
+        .isEqualTo(booking);
     // Unresolved issue: back to work, then a new report.
     assertThat(
             post(
@@ -231,6 +282,22 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
         .bodyJson()
         .extractingPath("$.status")
         .isEqualTo("IN_PROGRESS");
+    var revisit =
+        post(
+            CUSTOMER_BOOKINGS + "/" + booking + "/reschedules",
+            customer,
+            reschedule(future(5), "10:00"));
+    assertThat(revisit).hasStatusOk();
+    int proposal = json(revisit, "$.reschedules[0].id");
+    assertThat(submitCompletion(worker, booking)).hasStatus(HttpStatus.CONFLICT);
+    assertThat(
+            post(
+                WORKER_BOOKINGS + "/" + booking + "/reschedules/" + proposal + "/accept",
+                worker,
+                null))
+        .hasStatusOk();
+    assertThat(submitCompletion(worker, booking)).hasStatus(HttpStatus.CONFLICT);
+    moveToPast(booking);
     assertThat(submitCompletion(worker, booking)).hasStatusOk();
 
     var confirmed = post(CUSTOMER_BOOKINGS + "/" + booking + "/completion/confirm", customer, null);
@@ -274,6 +341,64 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
   }
 
   @Test
+  void customerCanFindInspectionFeeAndOnlyCustomerCanReadArrivalCode() throws Exception {
+    String customer = customer("owner@example.com", "0902345678");
+    String worker = approvedWorker("tho@example.com", "0912345678");
+    long request = publish(customer);
+    int booking = book(customer, worker, request, future(2), "09:00");
+    moveToPast(booking);
+    String url = WORKER_BOOKINGS + "/" + booking;
+    String own = CUSTOMER_BOOKINGS + "/" + booking;
+    long application =
+        jdbc.queryForObject(
+            "SELECT current_application_id FROM worker_profiles WHERE id=(SELECT worker_profile_id FROM bookings WHERE id=?)",
+            Long.class,
+            booking);
+    assertThat(
+            post("/api/v1/admin/worker-verifications/" + application + "/revoke", admin, reason()))
+        .bodyJson()
+        .extractingPath("$.code")
+        .isEqualTo("WORKER_HAS_OPEN_BOOKINGS");
+    assertThat(post(own + "/request-contact", customer, null)).hasStatusOk();
+    assertThat(post(own + "/request-contact", customer, null)).hasStatus(HttpStatus.CONFLICT);
+    assertThat(post(url + "/depart", worker, null)).hasStatusOk();
+    assertThat(post(url + "/arrive", worker, null)).bodyJson().doesNotHavePath("$.arrivalCode");
+    String code = json(get(own, customer), "$.arrivalCode");
+    assertThat(code).matches("[0-9]{6}");
+    assertThat(post(url + "/start", worker, null)).hasStatus(HttpStatus.CONFLICT);
+    assertThat(post(url + "/arrive", worker, "{\"code\":\"" + code + "\"}")).hasStatusOk();
+    assertThat(post(url + "/arrive", worker, "{\"code\":\"" + code + "\"}"))
+        .hasStatus(HttpStatus.CONFLICT);
+    assertThat(post(own + "/decline", customer, reason()))
+        .bodyJson()
+        .extractingPath("$.settlement.payableAmount")
+        .isEqualTo(50_000);
+    assertThat(get(REQUESTS + "?status=AWAITING_PAYMENT", customer))
+        .bodyJson()
+        .extractingPath("$.items[0].status")
+        .isEqualTo("TERMINATED");
+  }
+
+  @Test
+  void expiredQuoteCannotBeAccepted() {
+    String customer = customer("owner@example.com", "0902345678");
+    String worker = approvedWorker("tho@example.com", "0912345678");
+    long request = publish(customer);
+    int quote = quote(worker, request, 300_000, future(3), "09:00", 90);
+    jdbc.update(
+        "UPDATE quotations SET appointment_date=CURRENT_DATE-INTERVAL 2 DAY WHERE id=?", quote);
+    assertThat(get(REQUESTS + "/" + request + "/quotations", customer))
+        .bodyJson()
+        .extractingPath("$[0].unavailableReason")
+        .isEqualTo("EXPIRED");
+    assertThat(accept(customer, request, quote, 1))
+        .bodyJson()
+        .extractingPath("$.code")
+        .isEqualTo("QUOTATION_EXPIRED");
+    assertThat(status(request)).isEqualTo("OPEN");
+  }
+
+  @Test
   void preventsOverlappingAppointmentsAndKeepsAcceptanceAtomic() throws Exception {
     String first = customer("owner@example.com", "0902345678");
     String second = customer("other@example.com", "0902345679");
@@ -314,6 +439,12 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
             quotation(300_000, future(3), "10:30", 60));
     assertThat(rejected).hasStatus(HttpStatus.BAD_REQUEST);
     assertThat(rejected).bodyJson().hasPath("$.fieldErrors.appointmentDate");
+    assertThat(
+            post(
+                JOBS + "/" + thirdRequest + "/quotations",
+                worker,
+                quotation(300_000, future(3), "11:10", 60)))
+        .hasStatus(HttpStatus.BAD_REQUEST);
     int later = quote(worker, thirdRequest, 300_000, future(3), "14:00", 60);
     assertThat(accept(third, thirdRequest, later, 1)).hasStatusOk();
     int firstBooking = bookingId(firstRequest);
@@ -427,7 +558,12 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
     assertThat(detail).bodyJson().extractingPath("$.reopenable").isEqualTo(true);
     assertThat(detail).bodyJson().extractingPath("$.cancellable").isEqualTo(true);
 
-    var reopened = post(REQUESTS + "/" + request + "/reopen", customer, null);
+    var reopened =
+        post(
+            REQUESTS + "/" + request + "/reopen",
+            customer,
+            "{\"preferredAt\":\"" + future(2) + "T14:00\"}");
+    assertThat(reopened).bodyJson().extractingPath("$.schedule.preferredDate").isEqualTo(future(2));
     assertThat(reopened).hasStatusOk();
     assertThat(reopened).bodyJson().extractingPath("$.status").isEqualTo("OPEN");
     assertThat(reopened).bodyJson().extractingPath("$.acceptedQuotationId").isNull();
@@ -490,15 +626,21 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
     // Customer no-show: reported by the worker on site.
     long absent = publish(customer);
     int absentBooking = book(customer, worker, absent, future(2), "13:00");
-    depart(worker, absentBooking);
     moveToPast(absentBooking);
+    String url = WORKER_BOOKINGS + "/" + absentBooking;
+    assertThat(post(url + "/depart", worker, null)).hasStatusOk();
+    assertThat(post(url + "/arrive", worker, null)).hasStatusOk();
+    assertThat(post(url + "/no-show", worker, reason())).hasStatus(HttpStatus.CONFLICT);
+    jdbc.update(
+        "UPDATE bookings SET check_in_at=UTC_TIMESTAMP()-INTERVAL 16 MINUTE WHERE id=?",
+        absentBooking);
     assertThat(post(WORKER_BOOKINGS + "/" + absentBooking + "/no-show", worker, reason()))
         .bodyJson()
         .extractingPath("$.closure.reason")
         .isEqualTo("CUSTOMER_NO_SHOW");
     assertThat(status(absent)).isEqualTo("CANCELLED");
 
-    // Rejected adjustment, then termination: the agreed inspection fee becomes payable.
+    // A unilateral termination after rejection cannot charge the customer.
     long rejected = publish(customer);
     int rejectedBooking = book(customer, worker, rejected, future(3), "09:00");
     depart(worker, rejectedBooking);
@@ -512,7 +654,7 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
         .isEqualTo("BOOKING_STATUS_CONFLICT");
     int adjustment =
         json(
-            post(
+            withEvidence(
                 WORKER_BOOKINGS + "/" + rejectedBooking + "/adjustments",
                 worker,
                 "{\"laborCost\":900000,\"materialCost\":0,\"reason\":\"Cần thay toàn bộ bộ vòi sen.\"}"),
@@ -533,19 +675,7 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
             worker,
             "{\"type\":\"ADJUSTMENT_REJECTED\",\"reason\":\"Khách không đồng ý giá mới.\"}");
     assertThat(terminated).bodyJson().extractingPath("$.status").isEqualTo("TERMINATED");
-    assertThat(terminated)
-        .bodyJson()
-        .extractingPath("$.settlement.payableAmount")
-        .isEqualTo(50_000);
-    assertThat(terminated)
-        .bodyJson()
-        .extractingPath("$.settlement.inspectionFeeCharged")
-        .isEqualTo(50_000);
-    assertThat(terminated)
-        .bodyJson()
-        .extractingPath("$.settlement.commissionAmount")
-        .isEqualTo(5_000);
-    assertThat(terminated).bodyJson().extractingPath("$.paymentStatus").isEqualTo("PENDING");
+    assertThat(terminated).bodyJson().extractingPath("$.paymentStatus").isEqualTo("NOT_REQUIRED");
     assertThat(status(rejected)).isEqualTo("TERMINATED");
 
     // Unable to repair: no inspection fee.
@@ -620,6 +750,7 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
     String startsAt = json(list, "$[0].appointment.startsAt");
     assertThat(startsAt).startsWith(future(3) + "T02:00:00");
     int booking = json(list, "$[0].id");
+    moveToPast(booking);
     assertThat(post(WORKER_BOOKINGS + "/" + booking + "/depart", worker, null)).hasStatusOk();
   }
 
@@ -1135,8 +1266,20 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
   }
 
   private void depart(String worker, int booking) {
+    moveToPast(booking);
     assertThat(post(WORKER_BOOKINGS + "/" + booking + "/depart", worker, null)).hasStatusOk();
-    assertThat(post(WORKER_BOOKINGS + "/" + booking + "/arrive", worker, null)).hasStatusOk();
+    String url = WORKER_BOOKINGS + "/" + booking + "/arrive";
+    var checked = post(url, worker, null);
+    assertThat(checked).hasStatusOk();
+    assertThat(checked).bodyJson().doesNotHavePath("$.arrivalCode");
+    assertThat(post(url, worker, "{\"code\":\"000000\"}")).hasStatus(HttpStatus.CONFLICT);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT code_failures FROM bookings WHERE id=?", Integer.class, booking))
+        .isEqualTo(1);
+    String code =
+        jdbc.queryForObject("SELECT arrival_code FROM bookings WHERE id=?", String.class, booking);
+    assertThat(post(url, worker, "{\"code\":\"" + code + "\"}")).hasStatusOk();
   }
 
   /** Moves the appointment two hours into the past (no clock control in integration tests). */
@@ -1160,6 +1303,20 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
   private String status(long request) {
     return jdbc.queryForObject(
         "SELECT status FROM service_requests WHERE id = ?", String.class, request);
+  }
+
+  private MvcTestResult withEvidence(String uri, String worker, String data) {
+    var req =
+        multipart(HttpMethod.POST, uri)
+            .file(
+                new MockMultipartFile(
+                    "data",
+                    "",
+                    MediaType.APPLICATION_JSON_VALUE,
+                    data.getBytes(StandardCharsets.UTF_8)))
+            .file(png("evidence"));
+    req.header(HttpHeaders.AUTHORIZATION, bearer(worker));
+    return mvc.perform(req);
   }
 
   private MvcTestResult submitCompletion(String worker, int booking) {

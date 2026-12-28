@@ -80,6 +80,8 @@ public class BusinessNotifications {
         switch (event.getAction()) {
           case CREATED -> "Đã đặt lịch dịch vụ";
           case DEPARTED -> "Thợ đang đến";
+          case CONTACT_REQUESTED -> "Bên còn lại đang chờ tại điểm hẹn. Vui lòng liên hệ ngay.";
+          case CHECKED_IN -> "Thợ báo đã đến. Chỉ đưa mã xác nhận khi đã gặp đúng thợ.";
           case ARRIVED -> "Thợ đã đến";
           case WORK_STARTED -> "Đã bắt đầu dịch vụ";
           case ADJUSTMENT_PROPOSED -> "Có đề xuất điều chỉnh báo giá";

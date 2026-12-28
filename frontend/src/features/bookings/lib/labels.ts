@@ -35,6 +35,8 @@ export const BOOKING_STEPS: { status: BookingStatus; label: string }[] = [
 
 export const BOOKING_ACTION_LABEL: Record<BookingAction, string> = {
   CREATED: 'Lịch hẹn được xác nhận',
+  CONTACT_REQUESTED: 'Đã gửi yêu cầu liên lạc tại điểm hẹn',
+  CHECKED_IN: 'Thợ báo đã đến, chờ mã xác nhận',
   DEPARTED: 'Thợ bắt đầu di chuyển',
   ARRIVED: 'Thợ đã đến nơi',
   WORK_STARTED: 'Bắt đầu sửa chữa',
@@ -119,8 +121,8 @@ export const CUSTOMER_NEXT_STEP: Record<BookingStatus, string> = {
 
 /** The current situation in one sentence, for the worker. */
 export const WORKER_NEXT_STEP: Record<BookingStatus, string> = {
-  CONFIRMED: 'Khi xuất phát, bấm “Bắt đầu di chuyển” để khách hàng biết.',
-  ON_THE_WAY: 'Khi tới nơi, bấm “Đã đến nơi”.',
+  CONFIRMED: 'Bạn có thể bắt đầu di chuyển từ 2 giờ trước lịch hẹn.',
+  ON_THE_WAY: 'Từ 30 phút trước giờ hẹn, bấm “Đã đến nơi” khi có mặt để yêu cầu mã từ khách.',
   ARRIVED: 'Kiểm tra tình trạng. Đề xuất điều chỉnh giá nếu cần trước khi bắt đầu.',
   IN_PROGRESS: 'Khi xong việc, gửi kết quả sửa chữa để khách hàng xác nhận.',
   AWAITING_CONFIRMATION: 'Đang chờ khách hàng xác nhận kết quả.',

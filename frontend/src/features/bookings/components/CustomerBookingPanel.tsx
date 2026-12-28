@@ -1,3 +1,5 @@
+import { useArrivalCode } from '@/features/bookings/useArrivalCode';
+import { PrivatePhoto } from '@/features/bookings/components/CompletionReportCard';
 import { WorkerRating } from '@/features/reviews/Reputation';
 import { ChatServiceLink } from '@/features/chat/ChatLinks';
 import { DisputeLink } from '@/features/disputes/DisputeLink';
@@ -95,6 +97,7 @@ export function CustomerBookingPanel({
   booking: CustomerBooking;
   onMessage: (message: string) => void;
 }) {
+  const codeActive = useArrivalCode(booking.codeExpiresAt);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const action = useCustomerBookingAction(booking.requestId);
   const can = (operation: CustomerBooking['actions'][number]) =>
@@ -163,7 +166,31 @@ export function CustomerBookingPanel({
             </div>
           </CardHeader>
           <CardContent className="grid gap-5">
-            <p className="text-base font-semibold">{CUSTOMER_NEXT_STEP[booking.status]}</p>
+            {can('REQUEST_CONTACT') && (
+              <Button
+                variant="outline"
+                disabled={action.isPending}
+                onClick={() =>
+                  run(() => customerBookingsApi.requestContact(id), 'Đã gửi thông báo cho thợ.')
+                }
+              >
+                Nhắc thợ liên hệ
+              </Button>
+            )}
+            {codeActive && booking.arrivalCode ? (
+              <Alert variant="warning">
+                <div>
+                  Chỉ đọc mã khi bạn đã gặp đúng thợ. Mã xác nhận đến nơi{' '}
+                  <strong className="text-lg tracking-widest">{booking.arrivalCode}</strong> có hiệu
+                  lực 15 phút.
+                </div>
+              </Alert>
+            ) : (
+              <p className="text-base font-semibold">{CUSTOMER_NEXT_STEP[booking.status]}</p>
+            )}
+            {latestReport?.status === 'ISSUE_REPORTED' && can('PROPOSE_RESCHEDULE') && (
+              <p>Nếu thợ cần quay lại, hãy chọn đổi lịch để thống nhất giờ sửa lại.</p>
+            )}
             <dl className="grid gap-3 rounded-2xl border bg-background p-4 text-sm sm:grid-cols-3">
               <Fact icon={CalendarClock} label="Ngày hẹn">
                 {formatCalendarDate(booking.appointment.date)}
@@ -198,6 +225,22 @@ export function CustomerBookingPanel({
 
             {pendingAdjustment && (
               <PendingAdjustment adjustment={pendingAdjustment} title="Thợ đề xuất điều chỉnh giá">
+                {pendingAdjustment.hasEvidence && (
+                  <div className="w-full max-w-sm">
+                    <PrivatePhoto
+                      photo={pendingAdjustment}
+                      alt="Ảnh hiện trạng thợ gửi"
+                      source={{
+                        queryKey: (aid) => ['bookings', 'evidence', id, aid],
+                        load: (aid) => customerBookingsApi.evidence(id, aid),
+                      }}
+                    />
+                  </div>
+                )}
+                <p className="text-sm">
+                  Bạn có thể từ chối để giữ giá cũ hoặc mở khiếu nại nếu chi phí bất thường. Nếu thợ
+                  dừng vì bạn từ chối giá mới, bạn không phải trả phí kiểm tra.
+                </p>
                 {can('RESPOND_ADJUSTMENT') && (
                   <>
                     <Button
@@ -473,7 +516,7 @@ export function CustomerBookingPanel({
           {...shared}
           required={false}
           title="Từ chối giá mới?"
-          detail="Giá đã thống nhất trước đó được giữ nguyên. Thợ có thể tiếp tục theo giá cũ, đề xuất lại hoặc dừng dịch vụ (khi đó phí kiểm tra đã thỏa thuận có thể được tính)."
+          detail="Giá đã thống nhất trước đó được giữ nguyên. Thợ có thể tiếp tục theo giá cũ, đề xuất lại hoặc dừng dịch vụ mà không thu phí kiểm tra."
           action="Từ chối"
           label="Ghi chú cho thợ"
           onSubmit={(note) =>

@@ -29,7 +29,7 @@ export function PriceBreakdown({
         <dd className="text-lg font-bold">{formatMoney(price.estimatedTotal)}</dd>
       </div>
       {price.inspectionFee !== null && price.inspectionFee > 0 && (
-        <Line label="Phí kiểm tra nếu không sửa">{formatMoney(price.inspectionFee)}</Line>
+        <Line label="Phí nếu khách dừng sau kiểm tra">{formatMoney(price.inspectionFee)}</Line>
       )}
       {commission && (
         <div className="mt-1 grid gap-2 rounded-xl border bg-background p-3">

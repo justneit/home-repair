@@ -59,6 +59,13 @@ public class FinanceBookingListener {
       return;
     }
     if (event.priceChanged()) {
+      var wallet = wallets.lockByProfile(booking.getWorker().getId());
+      long increase =
+          booking.estimatedCommission()
+              - reservations.find(booking.getId()).map(Reservations.Reservation::amount).orElse(0L);
+      if (increase > 0)
+        FinanceEligibility.fail(
+            eligibility.standing(wallet, policies.current()).blockersFor(increase));
       reservations.update(booking.getId(), booking.estimatedCommission(), now);
     }
     sync(booking, now);

@@ -190,8 +190,8 @@ public class WorkerQuotationService {
     LocalDateTime local = LocalDateTime.now(clock.withZone(ServiceRequestService.VIETNAM));
     var time = form.appointmentTime().truncatedTo(ChronoUnit.MINUTES);
     var appointment = LocalDateTime.of(form.appointmentDate(), time);
-    if (!appointment.isAfter(local)) {
-      errors.put("appointmentDate", "Thời gian hẹn phải sau thời điểm hiện tại.");
+    if (appointment.isBefore(local.plusMinutes(30))) {
+      errors.put("appointmentDate", "Vui lòng đặt lịch trước ít nhất 30 phút.");
     } else if (form.appointmentDate().isAfter(local.toLocalDate().plusDays(MAX_APPOINTMENT_DAYS))) {
       errors.put(
           "appointmentDate", "Chỉ có thể hẹn trong vòng " + MAX_APPOINTMENT_DAYS + " ngày tới.");
@@ -203,7 +203,7 @@ public class WorkerQuotationService {
             time,
             form.estimatedDurationMinutes(),
             null)) {
-      errors.put("appointmentDate", "Bạn đã có lịch hẹn khác trùng với thời gian này.");
+      errors.put("appointmentDate", "Bạn đã có lịch hẹn khác trùng hoặc cách ca này dưới 15 phút.");
     }
     if (form.estimatedDurationMinutes() % 15 != 0) {
       errors.put("estimatedDurationMinutes", "Thời gian thực hiện tính theo bước 15 phút.");

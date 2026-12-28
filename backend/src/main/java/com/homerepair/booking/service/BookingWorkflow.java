@@ -112,8 +112,8 @@ class BookingWorkflow {
   /** Rejects appointments in the past, too far ahead, or overlapping the worker's schedule. */
   void validateAppointment(Booking booking, LocalDate date, LocalTime time) {
     LocalDateTime local = LocalDateTime.now(clock.withZone(Booking.VIETNAM));
-    if (!LocalDateTime.of(date, time).isAfter(local)) {
-      throw invalid("Thời gian mới phải sau thời điểm hiện tại.");
+    if (LocalDateTime.of(date, time).isBefore(local.plusMinutes(30))) {
+      throw invalid("Vui lòng đặt lịch trước ít nhất 30 phút.");
     }
     if (date.isAfter(local.toLocalDate().plusDays(MAX_APPOINTMENT_DAYS))) {
       throw invalid("Chỉ có thể hẹn trong vòng " + MAX_APPOINTMENT_DAYS + " ngày tới.");

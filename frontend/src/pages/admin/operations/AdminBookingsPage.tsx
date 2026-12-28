@@ -33,7 +33,7 @@ export function AdminBookingsPage() {
       <OperationFilters
         value={filter}
         onChange={setFilter}
-        statuses={BOOKING_STATUS_LABEL}
+        statuses={{ ...BOOKING_STATUS_LABEL, OVERDUE_CONFIRMATION: 'Chờ nghiệm thu từ 48 giờ' }}
         bookings={{ paymentStatuses: PAYMENT_STATUS_LABEL }}
       />
       <QueryState query={bookings} label="lịch dịch vụ" />

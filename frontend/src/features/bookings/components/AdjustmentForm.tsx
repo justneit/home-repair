@@ -35,6 +35,7 @@ export function AdjustmentForm({
   const id = useId();
   const [labor, setLabor] = useState(String(price.laborCost));
   const [material, setMaterial] = useState(String(price.materialCost));
+  const [evidence, setEvidence] = useState<File>();
   const [reason, setReason] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const shown = { ...(getApiError(error)?.fieldErrors ?? {}), ...errors };
@@ -57,9 +58,11 @@ export function AdjustmentForm({
     const text = reason.trim();
     if (text.length < 10 || text.length > 1000)
       next.reason = 'Giải thích lý do điều chỉnh (10–1000 ký tự).';
+    if (total !== null && total > price.total && !evidence)
+      next.evidence = 'Cần ảnh hiện trạng khi tăng giá.';
     setErrors(next);
     if (Object.keys(next).length === 0 && !pending) {
-      onSubmit({ laborCost: laborValue, materialCost: materialValue, reason: text });
+      onSubmit({ evidence, laborCost: laborValue, materialCost: materialValue, reason: text });
     }
   }
 
@@ -126,6 +129,19 @@ export function AdjustmentForm({
           {...field('reason')}
         />
         <FieldError id={`${id}-reason-error`} message={shown.reason} />
+      </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor={`${id}-evidence`}>
+          Ảnh hiện trạng (bắt buộc khi tăng giá, tối đa 5 MB)
+        </Label>
+        <Input
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          id={`${id}-evidence`}
+          onChange={(event) => setEvidence(event.target.files?.[0])}
+          {...field('evidence')}
+        />
+        <FieldError id={`${id}-evidence-error`} message={shown.evidence} />
       </div>
       {error && !getApiError(error)?.fieldErrors ? <AccountFeedback error={error} /> : null}
       <div className="flex flex-wrap justify-end gap-2">
