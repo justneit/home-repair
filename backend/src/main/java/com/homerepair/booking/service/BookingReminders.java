@@ -67,7 +67,7 @@ public class BookingReminders {
     db.sql(
             """
             SELECT id,customer_id,updated_at FROM service_requests
-            WHERE status='OPEN' AND active_quotation_count=0 AND updated_at<=?
+            WHERE status='OPEN' AND schedule_type IN ('SPECIFIC','FLEXIBLE') AND active_quotation_count=0 AND updated_at<=?
             """)
         .param(DatabaseUtc.write(now.minus(Duration.ofHours(24))))
         .query((rs, n) ->

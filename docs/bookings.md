@@ -15,7 +15,7 @@ acceptance creates a new booking, so earlier bookings stay in the history.
 Quotes expire 48 hours after submission or revision. Acceptance and schedule changes require at
 least 30 minutes of lead time. Allow 15 minutes between jobs. Times are local to Vietnam.
 
-- Departure opens two hours before the appointment. From 30 minutes before the appointment,
+- Departure opens two hours before the appointment. Once on the way, the worker can
   POST to `/arrive` without a body to check in. The booking remains `ON_THE_WAY`.
   The customer sees a six-digit code on the booking, valid for 15 minutes. Share it only after
   meeting the worker. POST `{"code":"123456"}` to the same route to confirm. Five wrong
@@ -128,6 +128,15 @@ days ahead). Pending follow-up proposals block completion and price changes. The
 worker profile and re-checks overlaps (409 `BOOKING_SCHEDULE_CONFLICT`). The worker cannot depart
 while a proposal is pending (409 `BOOKING_RESCHEDULE_PENDING`). All proposals are kept.
 
+Unanswered proposals expire after 24 hours, when fewer than 30 minutes remain before the
+proposed start, or at the original start if that was still ahead when proposed, whichever
+comes first. The original schedule remains in place.
+
+The minute job closes a still-confirmed appointment 24 hours after its scheduled end with
+reason `INACTIVE` unless a live proposal or dispute exists. It releases the reservation and
+allows the customer to reopen the request. For a worker still on the way, it alerts admins
+and keeps the booking active. See `V20261228150000__workflow_expiration.sql`.
+
 ## Completion and settlement
 
 The worker submits a report: work summary (20–2000), notes, warranty, and up to 6 before and 6
@@ -175,7 +184,7 @@ Customer (`/api/v1/customer`):
 | `POST /bookings/{id}/completion/confirm` | — | → `AWAITING_PAYMENT` |
 | `POST /bookings/{id}/completion/report-issue` | `{reason}` | → `IN_PROGRESS` |
 | `GET /bookings/{id}/photos/{photoId}` | — | private photo |
-| `POST /service-requests/{id}/reopen` | optional `{preferredAt}` (Vietnam local datetime), otherwise flexible | after `WORKER_CANCELLED` |
+| `POST /service-requests/{id}/reopen` | optional `{preferredAt}` (Vietnam local datetime), otherwise flexible | after `WORKER_CANCELLED` or `EXPIRED` |
 
 Worker (`/api/v1/worker/bookings`):
 

@@ -307,6 +307,34 @@ public class Booking {
                     && e.getCreatedAt().isAfter(now.minus(Duration.ofMinutes(15))));
   }
 
+  public void expirePendingReschedule(Instant now) {
+    pendingReschedule()
+        .filter(r -> r.expiredAt(now))
+        .ifPresent(r -> {
+          r.respond(RescheduleStatus.EXPIRED, null, "Hết thời hạn phản hồi", now);
+          touch(now);
+          record(
+              BookingAction.RESCHEDULE_EXPIRED,
+              status,
+              "Giữ lịch hẹn đã xác nhận",
+              Actor.system(),
+              now);
+        });
+  }
+
+  public void expireUnusedAppointment(Instant now) {
+    if (status != BookingStatus.CONFIRMED
+        || pendingReschedule().isPresent()
+        || now.isBefore(endsAt.plus(Duration.ofHours(24)))) return;
+    close(
+        BookingStatus.CANCELLED,
+        ClosureReason.INACTIVE,
+        BookingAction.CANCELLED,
+        "Quá 24 giờ sau khi kết thúc lịch hẹn mà thợ chưa xuất phát",
+        Actor.system(),
+        now);
+  }
+
   public void requestContact(Actor actor, Instant now) {
     if (!canRequestContact(actor.role(), now))
       throw new ApiException(ErrorCode.BOOKING_STATUS_CONFLICT);
@@ -326,8 +354,6 @@ public class Booking {
 
   public void arrive(String code, Actor actor, Instant now) {
     requireStatus(BookingStatus.ON_THE_WAY);
-    if (now.isBefore(startsAt.minus(Duration.ofMinutes(30))))
-      throw new ApiException(ErrorCode.BOOKING_ACTION_TOO_EARLY);
     if (code == null) {
       if (codeExpiresAt != null && now.isBefore(codeExpiresAt))
         throw new ApiException(ErrorCode.BOOKING_STATUS_CONFLICT);
@@ -455,6 +481,7 @@ public class Booking {
   public void acceptReschedule(Long rescheduleId, Actor actor, Instant now) {
     if (!revisiting()) requireStatus(BookingStatus.CONFIRMED);
     BookingReschedule reschedule = pendingRescheduleFromOtherParty(rescheduleId, actor);
+    if (reschedule.expiredAt(now)) throw new ApiException(ErrorCode.BOOKING_STATUS_CONFLICT);
     reschedule.respond(RescheduleStatus.ACCEPTED, actor.user(), null, now);
     schedule(reschedule.getProposedDate(), reschedule.getProposedTime(), durationMinutes);
     touch(now);
@@ -823,8 +850,7 @@ public class Booking {
           if (reschedule.isEmpty() && canDepart(now)) ops.add(BookingOperation.DEPART);
         }
         case ON_THE_WAY -> {
-          if (!now.isBefore(startsAt.minus(Duration.ofMinutes(30))))
-            ops.add(BookingOperation.ARRIVE);
+          ops.add(BookingOperation.ARRIVE);
           if (canReportAbsent(now)) ops.add(BookingOperation.REPORT_CUSTOMER_NO_SHOW);
         }
         case ARRIVED -> {

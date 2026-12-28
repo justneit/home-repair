@@ -11,7 +11,12 @@ export type { Page };
 
 export type QuotationStatus = 'SUBMITTED' | 'WITHDRAWN' | 'ACCEPTED' | 'CLOSED';
 export type QuotationClosedReason =
-  'ANOTHER_ACCEPTED' | 'CUSTOMER_REJECTED' | 'REQUEST_CANCELLED' | 'BOOKING_CANCELLED';
+  | 'EXPIRED'
+  | 'REQUEST_EXPIRED'
+  | 'ANOTHER_ACCEPTED'
+  | 'CUSTOMER_REJECTED'
+  | 'REQUEST_CANCELLED'
+  | 'BOOKING_CANCELLED';
 export type QuotationAction = 'SUBMITTED' | 'UPDATED' | 'WITHDRAWN' | 'ACCEPTED' | 'CLOSED';
 export type EligibilityIssue =
   | 'ACCOUNT_INACTIVE'

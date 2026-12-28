@@ -3,7 +3,9 @@
 Approved workers discover open requests that match them and send quotations. Customers compare
 the quotations on their request page and accept one. This creates a [booking](bookings.md).
 A quotation becomes unavailable (`EXPIRED`) 48 hours after its last revision or when less than
-30 minutes remain before the appointment. The worker can revise it on an open request.
+30 minutes remain before the appointment. The minute job closes the quote with reason
+`EXPIRED` and releases its active slot. The worker can submit a new quote on a live request.
+When the request expires, all remaining active quotes close with reason `REQUEST_EXPIRED`.
 The parties can use chat to arrange a new time. Leave at least 15 minutes between appointments.
 
 Backend module: `com.homerepair.quotation`. Frontend feature: `src/features/quotations/`.

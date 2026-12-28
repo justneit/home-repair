@@ -7,11 +7,12 @@ import type {
 
 export const STATUS_LABEL: Record<ServiceRequestStatus, string> = {
   OPEN: 'Đang nhận báo giá',
+  EXPIRED: 'Đã hết hạn',
   ASSIGNED: 'Đã đặt lịch',
   IN_PROGRESS: 'Đang thực hiện',
   AWAITING_PAYMENT: 'Chờ thanh toán',
   COMPLETED: 'Hoàn tất',
-  WORKER_CANCELLED: 'Thợ đã hủy lịch',
+  WORKER_CANCELLED: 'Có thể tìm thợ khác',
   CANCELLED: 'Đã hủy',
   TERMINATED: 'Đã dừng dịch vụ',
   DISPUTED: 'Đang khiếu nại',
@@ -24,11 +25,16 @@ export const STATUS_FILTERS: { key: string; label: string; statuses: ServiceRequ
   { key: 'booked', label: 'Đã đặt lịch', statuses: ['ASSIGNED'] },
   { key: 'active', label: 'Đang thực hiện', statuses: ['IN_PROGRESS', 'DISPUTED'] },
   { key: 'payment', label: 'Chờ thanh toán', statuses: ['AWAITING_PAYMENT'] },
-  { key: 'closed', label: 'Đã kết thúc', statuses: ['COMPLETED', 'CANCELLED', 'TERMINATED'] },
+  {
+    key: 'closed',
+    label: 'Đã kết thúc',
+    statuses: ['COMPLETED', 'CANCELLED', 'TERMINATED', 'EXPIRED'],
+  },
 ];
 
 export const ACTION_LABEL: Record<ServiceRequestAction, string> = {
   CREATED: 'Đăng yêu cầu',
+  EXPIRED: 'Hết thời hạn tìm thợ',
   UPDATED: 'Cập nhật yêu cầu',
   CANCELLED: 'Hủy yêu cầu',
   WORKER_ASSIGNED: 'Chọn thợ, lịch hẹn được xác nhận',
@@ -42,10 +48,10 @@ export const ACTION_LABEL: Record<ServiceRequestAction, string> = {
 };
 
 export const SCHEDULE_OPTIONS: { value: ScheduleType; label: string; hint: string }[] = [
-  { value: 'ASAP', label: 'Càng sớm càng tốt', hint: 'Việc gấp, cần xử lý sớm' },
-  { value: 'TODAY', label: 'Trong hôm nay', hint: 'Bất kỳ lúc nào trong ngày' },
-  { value: 'SPECIFIC', label: 'Chọn ngày giờ', hint: 'Hẹn một thời điểm cụ thể' },
-  { value: 'FLEXIBLE', label: 'Linh hoạt', hint: 'Thống nhất sau với thợ' },
+  { value: 'ASAP', label: 'Càng sớm càng tốt', hint: 'Nhận báo giá trong 24 giờ' },
+  { value: 'TODAY', label: 'Trong hôm nay', hint: 'Nhận báo giá đến hết hôm nay' },
+  { value: 'SPECIFIC', label: 'Chọn ngày giờ', hint: 'Nhận báo giá đến giờ bạn chọn' },
+  { value: 'FLEXIBLE', label: 'Linh hoạt', hint: 'Nhận báo giá trong 7 ngày' },
 ];
 
 const dateFormat = new Intl.DateTimeFormat('vi-VN', {

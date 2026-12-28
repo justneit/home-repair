@@ -91,11 +91,15 @@ public class BusinessNotifications {
           case RESCHEDULE_PROPOSED -> "Có đề xuất đổi lịch";
           case RESCHEDULE_ACCEPTED -> "Đã chấp nhận đổi lịch";
           case RESCHEDULE_REJECTED -> "Đã từ chối đổi lịch";
+          case RESCHEDULE_EXPIRED -> "Đề xuất đổi lịch hết hạn. Lịch đã xác nhận vẫn được giữ.";
           case RESCHEDULE_WITHDRAWN -> "Đã rút đề xuất đổi lịch";
           case COMPLETION_SUBMITTED -> "Thợ đã gửi kết quả dịch vụ";
           case COMPLETION_CONFIRMED -> "Khách hàng đã xác nhận kết quả";
           case ISSUE_REPORTED -> "Có phản hồi về kết quả dịch vụ";
-          case CANCELLED -> "Lịch dịch vụ đã bị hủy";
+          case CANCELLED ->
+              event.getActor() == null
+                  ? "Lịch hẹn không được thực hiện đã tự đóng, không phát sinh phí."
+                  : "Lịch dịch vụ đã bị hủy";
           case NO_SHOW_REPORTED -> "Đã ghi nhận vắng mặt tại lịch hẹn";
           case TERMINATED -> "Dịch vụ đã dừng";
           case DISPUTE_OPENED -> "Đã mở tranh chấp dịch vụ";

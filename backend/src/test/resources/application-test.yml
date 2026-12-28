@@ -8,6 +8,9 @@ spring:
     url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${TEST_DB_NAME:home_repair_test}?createDatabaseIfNotExist=true&allowPublicKeyRetrieval=true&useUnicode=true&characterEncoding=UTF-8&connectionTimeZone=UTC
 
 app:
+  workflow:
+    expiry-cron: "-"
+    payment-cron: "-"
   jwt:
     # Test-only key (not used anywhere else).
     secret: xfEINPBA3MYLV9ZUOec4A+HGErkfl2mvqmrcts+hDuQiAitS+x5mkEYCLUUrTagc

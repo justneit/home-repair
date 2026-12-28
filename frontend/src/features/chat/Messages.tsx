@@ -21,6 +21,8 @@ import { chatApi, type Conversation, type Draft, type Message } from './chat-api
 const reasons: Record<string, string> = {
   WITHDRAWN: 'Thợ đã rút báo giá.',
   REJECTED: 'Báo giá đã bị từ chối.',
+  EXPIRED: 'Báo giá đã hết hạn.',
+  REQUEST_EXPIRED: 'Yêu cầu tìm thợ đã hết hạn.',
   CUSTOMER_REJECTED: 'Khách hàng đã từ chối báo giá.',
   ANOTHER_ACCEPTED: 'Khách hàng đã chọn thợ khác.',
   REQUEST_CANCELLED: 'Yêu cầu dịch vụ đã bị hủy.',

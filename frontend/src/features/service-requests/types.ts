@@ -2,6 +2,7 @@ import type { BookingStatus } from '@/features/bookings/types';
 
 export type ServiceRequestStatus =
   | 'OPEN'
+  | 'EXPIRED'
   | 'ASSIGNED'
   | 'IN_PROGRESS'
   | 'AWAITING_PAYMENT'
@@ -13,6 +14,7 @@ export type ServiceRequestStatus =
 export type ScheduleType = 'ASAP' | 'TODAY' | 'SPECIFIC' | 'FLEXIBLE';
 export type ServiceRequestAction =
   | 'CREATED'
+  | 'EXPIRED'
   | 'UPDATED'
   | 'CANCELLED'
   | 'WORKER_ASSIGNED'
@@ -99,6 +101,7 @@ export interface ServiceRequestDetail {
   cancellable: boolean;
   /** The worker cancelled before the service: the customer may receive quotations again. */
   reopenable: boolean;
+  expiresAt?: string | null;
   activeQuotationCount: number;
   assignedWorkerProfileId: number | null;
   acceptedQuotationId: number | null;

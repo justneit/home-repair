@@ -49,7 +49,12 @@ const MESSAGES: Record<string, string> = {
     'Đang có đề xuất đổi lịch chờ phản hồi. Vui lòng xử lý đề xuất đó trước.',
   BOOKING_CODE_INVALID:
     'Mã đến nơi sai hoặc đã hết hạn. Sau 5 lần sai, hãy chờ hết 15 phút để yêu cầu mã mới.',
-  QUOTATION_EXPIRED: 'Báo giá hết hạn. Hãy nhắn thợ cập nhật lịch và báo giá.',
+  SERVICE_REQUEST_DUPLICATE:
+    'Bạn đã có yêu cầu cùng nội dung tại địa chỉ này. Nếu đây là việc khác, hãy mô tả rõ vị trí hoặc thiết bị cần sửa.',
+  SERVICE_REQUEST_EXPIRED: 'Yêu cầu đã hết hạn tìm thợ. Khách hàng có thể mở lại yêu cầu.',
+  CUSTOMER_PAYMENT_OVERDUE:
+    'Bạn có hóa đơn quá hạn 72 giờ. Vui lòng thanh toán trước khi đặt lịch mới.',
+  QUOTATION_EXPIRED: 'Báo giá hết hạn. Hãy chọn báo giá khác hoặc chờ báo giá mới.',
   WORKER_HAS_OPEN_BOOKINGS:
     'Hãy xử lý lịch hẹn, tranh chấp và khoản thanh toán đang chờ của thợ trước khi thu hồi.',
   BOOKING_ACTION_TOO_EARLY: 'Chưa đến thời điểm có thể thực hiện thao tác này.',

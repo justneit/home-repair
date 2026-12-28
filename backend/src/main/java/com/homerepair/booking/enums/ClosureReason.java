@@ -19,11 +19,15 @@ public enum ClosureReason {
    * Cancelled by an administrator before execution (e.g. a suspended account or a dispute
    * decision). The request returns to the customer, who may reopen it.
    */
-  ADMIN_CANCELLED;
+  ADMIN_CANCELLED,
+  INACTIVE;
 
   /** Whether the request returns to the customer for reopening (the worker did not deliver). */
   public boolean releasesRequest() {
-    return this == WORKER_CANCELLED || this == WORKER_NO_SHOW || this == ADMIN_CANCELLED;
+    return this == INACTIVE
+        || this == WORKER_CANCELLED
+        || this == WORKER_NO_SHOW
+        || this == ADMIN_CANCELLED;
   }
 
   /** Whether the agreed inspection fee becomes payable (the inspection actually happened). */

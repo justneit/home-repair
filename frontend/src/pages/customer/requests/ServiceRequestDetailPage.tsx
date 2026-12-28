@@ -72,7 +72,8 @@ export function ServiceRequestDetailPage() {
   });
   const list = bookings.data ?? [];
   // While the request is open again, every booking belongs to an earlier, cancelled attempt.
-  const current = request && request.status !== 'OPEN' ? list[0] : undefined;
+  const current =
+    request && request.status !== 'OPEN' && request.status !== 'EXPIRED' ? list[0] : undefined;
   const previous = current ? list.slice(1) : list;
 
   return (
@@ -90,7 +91,11 @@ export function ServiceRequestDetailPage() {
             <PageHeader
               eyebrow={request.category.name}
               title={<span className="wrap-anywhere">{request.title}</span>}
-              description={`Đăng lúc ${formatDateTime(request.createdAt)}`}
+              description={
+                request.expiresAt
+                  ? `Nhận báo giá đến ${formatDateTime(request.expiresAt)}`
+                  : `Đăng lúc ${formatDateTime(request.createdAt)}`
+              }
               actions={
                 <>
                   <RequestStatusBadge status={request.status} />
@@ -119,6 +124,7 @@ export function ServiceRequestDetailPage() {
             />
             <AccountFeedback message={message} />
             <StatusNotice
+              inactive={current?.closure?.reason === 'INACTIVE'}
               request={request}
               onReopen={() => {
                 setMessage('');
@@ -223,10 +229,12 @@ export function ServiceRequestDetailPage() {
 }
 
 function StatusNotice({
+  inactive,
   request,
   onReopen,
 }: {
   request: ServiceRequestDetail;
+  inactive: boolean;
   onReopen: () => void;
 }) {
   if (request.status === 'OPEN' && !request.editable) {
@@ -252,14 +260,28 @@ function StatusNotice({
       </Alert>
     );
   }
+  if (request.status === 'EXPIRED') {
+    return (
+      <Alert variant="warning">
+        <RotateCcw aria-hidden="true" />
+        <div className="grid justify-items-start gap-2">
+          <p>Đã hết thời hạn tìm thợ. Bạn có thể chọn giờ mới để nhận báo giá lại.</p>
+          {request.reopenable && <Button onClick={onReopen}>Đăng lại yêu cầu</Button>}
+        </div>
+      </Alert>
+    );
+  }
   if (request.status === 'WORKER_CANCELLED') {
     return (
       <Alert variant="warning">
         <RotateCcw aria-hidden="true" />
         <div className="grid justify-items-start gap-2">
           <p>
-            Thợ đã hủy lịch hẹn trước khi thực hiện. Bạn có thể mở lại yêu cầu để nhận báo giá từ
-            thợ khác, hoặc hủy yêu cầu nếu không còn nhu cầu.
+            {inactive
+              ? 'Hệ thống đã đóng lịch quá hạn vì thợ chưa xuất phát.'
+              : 'Thợ đã hủy lịch hẹn trước khi thực hiện.'}{' '}
+            Bạn có thể mở lại yêu cầu để nhận báo giá từ thợ khác, hoặc hủy yêu cầu nếu không còn
+            nhu cầu.
           </p>
           {request.reopenable && (
             <Button onClick={onReopen}>
@@ -318,7 +340,7 @@ function ReopenDialog({
   return (
     <ConfirmDialog
       title="Mở lại yêu cầu?"
-      detail="Thợ phù hợp sẽ được thông báo. Để trống giờ mới nếu lịch của bạn linh hoạt. Lịch hẹn đã hủy vẫn được lưu trong lịch sử."
+      detail="Thợ phù hợp sẽ được thông báo. Chọn giờ mới hoặc để trống để nhận báo giá trong 7 ngày. Hệ thống vẫn lưu lịch sử yêu cầu."
       action="Mở lại yêu cầu"
       actionVariant="default"
       pendingLabel="Đang mở lại…"
@@ -330,6 +352,16 @@ function ReopenDialog({
         if (!reopen.isPending) reopen.mutate();
       }}
     >
+      {getApiError(reopen.error)?.fieldErrors?.existingRequestId && (
+        <Link
+          className="font-semibold underline"
+          to={REQUEST_ROUTES.detail(
+            Number(getApiError(reopen.error)?.fieldErrors?.existingRequestId),
+          )}
+        >
+          Xem yêu cầu đã đăng
+        </Link>
+      )}
       <Label htmlFor="replacement-date">Giờ mong muốn mới (giờ Việt Nam)</Label>
       <Input
         id="replacement-date"

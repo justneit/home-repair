@@ -85,6 +85,7 @@ class BookingWorkflow {
     var previousStatus = booking.getStatus();
     int previousPrice = booking.getPriceVersion();
     int previousEvents = booking.getEvents().size();
+    booking.expirePendingReschedule(now);
     change.accept(booking, now);
     sync(booking, actor, now);
     bookings.flush(); // assigns ids to new history entries
@@ -95,7 +96,11 @@ class BookingWorkflow {
       notifications.serviceCompleted(booking, actor.user() == null ? 0 : actor.user().getId(), now);
     } else if (booking.getEvents().size() > previousEvents) {
       // One action may also append entries for proposal housekeeping.
-      notifications.bookingEvent(booking, booking.getEvents().getLast());
+      for (var event : booking.getEvents().subList(previousEvents, booking.getEvents().size())) {
+        if (event == booking.getEvents().getLast()
+            || event.getAction() == com.homerepair.booking.enums.BookingAction.RESCHEDULE_EXPIRED)
+          notifications.bookingEvent(booking, event);
+      }
     }
     chat.bookingChanged(booking.getCustomer().getId(), booking.getWorker().getUser().getId());
     return booking;

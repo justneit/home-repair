@@ -3,6 +3,7 @@ package com.homerepair.servicerequest.enums;
 /** Entries of a service request's activity history. */
 public enum ServiceRequestAction {
   CREATED,
+  EXPIRED,
   UPDATED,
   CANCELLED,
   /** The customer accepted a quotation and the worker was assigned (booking confirmed). */

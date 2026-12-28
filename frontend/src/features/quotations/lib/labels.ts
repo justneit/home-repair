@@ -20,6 +20,8 @@ export const QUOTATION_STATUS_LABEL: Record<QuotationStatus, string> = {
 };
 
 export const CLOSED_REASON_LABEL: Record<QuotationClosedReason, string> = {
+  EXPIRED: 'Báo giá đã hết hạn.',
+  REQUEST_EXPIRED: 'Yêu cầu tìm thợ đã hết hạn.',
   CUSTOMER_REJECTED: 'Khách hàng đã từ chối báo giá',
   ANOTHER_ACCEPTED: 'Khách hàng đã chọn thợ khác.',
   REQUEST_CANCELLED: 'Khách hàng đã hủy yêu cầu.',
@@ -43,7 +45,7 @@ export const ISSUE_LABEL: Record<EligibilityIssue, string> = {
   NO_SERVICE_AREAS: 'Bạn chưa chọn khu vực phục vụ theo phường, xã.',
   NOT_MATCHING: 'Yêu cầu không còn thuộc dịch vụ hoặc khu vực của bạn.',
   REQUEST_CLOSED: 'Yêu cầu đã đóng, không nhận báo giá mới.',
-  EXPIRED: 'Báo giá đã hết hạn. Hãy nhắn thợ cập nhật báo giá và lịch hẹn.',
+  EXPIRED: 'Báo giá đã hết hạn. Bạn có thể chờ báo giá mới.',
   SCHEDULE_CONFLICT:
     'Bạn đã có lịch hẹn khác trùng hoặc cách dưới 15 phút so với thời gian của báo giá này.',
 };
@@ -57,7 +59,7 @@ export const UNAVAILABLE_REASON_LABEL: Record<EligibilityIssue, string> = {
   NO_SERVICE_AREAS: 'Thợ không còn phục vụ khu vực này.',
   NOT_MATCHING: 'Thợ không còn phục vụ dịch vụ hoặc khu vực này.',
   REQUEST_CLOSED: 'Yêu cầu đã đóng.',
-  EXPIRED: 'Báo giá đã hết hạn. Hãy nhắn thợ cập nhật báo giá và lịch hẹn.',
+  EXPIRED: 'Báo giá đã hết hạn. Bạn có thể chờ báo giá mới.',
   SCHEDULE_CONFLICT: 'Thợ đã có lịch hẹn khác trùng hoặc cách dưới 15 phút so với thời gian này.',
 };
 

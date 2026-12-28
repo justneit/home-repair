@@ -261,6 +261,7 @@ public class AdminBookingService {
             "AWAITING_PAYMENT",
             "COMPLETED",
             "WORKER_CANCELLED",
+            "EXPIRED",
             "CANCELLED",
             "TERMINATED",
             "DISPUTED"));

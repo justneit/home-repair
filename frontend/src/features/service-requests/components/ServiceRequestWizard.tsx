@@ -185,6 +185,7 @@ export function ServiceRequestWizard(props: WizardProps) {
       }
     },
     onError(error) {
+      if (getApiError(error)?.code === 'SERVICE_REQUEST_DUPLICATE') return;
       const fieldErrors = Object.entries(getApiError(error)?.fieldErrors ?? {});
       if (fieldErrors.length === 0) return;
       for (const [field, message] of fieldErrors) {
@@ -261,6 +262,7 @@ export function ServiceRequestWizard(props: WizardProps) {
     ({ id }) => String(id) === methods.getValues('categoryId'),
   )?.name;
   const keptAttachments = (editing?.attachments ?? []).filter(({ id }) => !removed.includes(id));
+  const duplicateId = Number(getApiError(mutation.error)?.fieldErrors?.existingRequestId);
   const signInState: LoginLocationState = { from: REQUEST_ROUTES.create };
 
   return (
@@ -293,6 +295,14 @@ export function ServiceRequestWizard(props: WizardProps) {
           />
         )}
 
+        {mutation.isError && Number.isSafeInteger(duplicateId) && duplicateId > 0 && (
+          <Link
+            to={REQUEST_ROUTES.detail(duplicateId)}
+            className={buttonVariants({ variant: 'outline', className: 'w-fit' })}
+          >
+            Xem yêu cầu đã đăng #{duplicateId}
+          </Link>
+        )}
         {step === 0 && (
           <NeedsStep
             categories={categoryOptions}

@@ -428,6 +428,11 @@ function AcceptQuotationDialog({
         if (!accept.isPending) accept.mutate();
       }}
     >
+      {getApiError(accept.error)?.code === 'CUSTOMER_PAYMENT_OVERDUE' && (
+        <Link to="/customer/payments" className="font-semibold underline">
+          Xem hóa đơn cần thanh toán
+        </Link>
+      )}
       <Alert variant="info">
         <Info aria-hidden="true" />
         <p>

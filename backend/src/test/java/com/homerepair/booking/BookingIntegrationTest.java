@@ -341,6 +341,37 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
   }
 
   @Test
+  void workerCanCheckInAnHourEarlyButStillNeedsCustomerCode() throws Exception {
+    String customer = customer("owner@example.com", "0902345678");
+    String worker = approvedWorker("tho@example.com", "0912345678");
+    int booking = book(customer, worker, publish(customer), future(2), "09:00");
+    jdbc.update(
+        """
+        UPDATE bookings SET starts_at = UTC_TIMESTAMP(6) + INTERVAL 1 HOUR,
+                            ends_at = UTC_TIMESTAMP(6) + INTERVAL 150 MINUTE
+        WHERE id = ?
+        """,
+        booking);
+    String url = WORKER_BOOKINGS + "/" + booking;
+    assertThat(post(url + "/depart", worker, null))
+        .bodyJson()
+        .extractingPath("$.actions")
+        .asList()
+        .contains("ARRIVE");
+    assertThat(post(url + "/arrive", worker, null))
+        .bodyJson()
+        .extractingPath("$.status")
+        .isEqualTo("ON_THE_WAY");
+    assertThat(post(url + "/start", worker, null)).hasStatus(HttpStatus.CONFLICT);
+    assertThat(post(url + "/no-show", worker, reason())).hasStatus(HttpStatus.CONFLICT);
+    String code = json(get(CUSTOMER_BOOKINGS + "/" + booking, customer), "$.arrivalCode");
+    assertThat(post(url + "/arrive", worker, "{\"code\":\"" + code + "\"}"))
+        .bodyJson()
+        .extractingPath("$.status")
+        .isEqualTo("ARRIVED");
+  }
+
+  @Test
   void customerCanFindInspectionFeeAndOnlyCustomerCanReadArrivalCode() throws Exception {
     String customer = customer("owner@example.com", "0902345678");
     String worker = approvedWorker("tho@example.com", "0912345678");
@@ -379,6 +410,41 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
         .isEqualTo("TERMINATED");
   }
 
+  @Autowired private com.homerepair.booking.service.WorkflowExpiry expiry;
+
+  @Test
+  void automaticExpiryReleasesProposalsAndUnusedBookings() throws Exception {
+    String customer = customer("owner@example.com", "0902345678");
+    String worker = approvedWorker("tho@example.com", "0912345678");
+    long request = publish(customer);
+    int booking = book(customer, worker, request, future(3), "09:00");
+    String url = CUSTOMER_BOOKINGS + "/" + booking;
+    assertThat(post(url + "/reschedules", customer, reschedule(future(4), "10:00"))).hasStatusOk();
+    jdbc.update(
+        "UPDATE booking_reschedules SET created_at=UTC_TIMESTAMP()-INTERVAL 25 HOUR WHERE booking_id=?",
+        booking);
+    expiry.run();
+    var current = get(url, customer);
+    assertThat(current).bodyJson().extractingPath("$.reschedules[0].status").isEqualTo("EXPIRED");
+    assertThat(current).bodyJson().extractingPath("$.appointment.date").isEqualTo(future(3));
+    jdbc.update(
+        "UPDATE bookings SET starts_at=UTC_TIMESTAMP()-INTERVAL 30 HOUR,ends_at=UTC_TIMESTAMP()-INTERVAL 28 HOUR WHERE id=?",
+        booking);
+    expiry.run();
+    expiry.run();
+    assertThat(status(request)).isEqualTo("WORKER_CANCELLED");
+    assertThat(get(url, customer))
+        .bodyJson()
+        .extractingPath("$.closure.reason")
+        .isEqualTo("INACTIVE");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT status FROM commission_reservations WHERE booking_id=?",
+                String.class,
+                booking))
+        .isEqualTo("RELEASED");
+  }
+
   @Test
   void expiredQuoteCannotBeAccepted() {
     String customer = customer("owner@example.com", "0902345678");
@@ -396,6 +462,27 @@ class BookingIntegrationTest extends AbstractIntegrationTest {
         .extractingPath("$.code")
         .isEqualTo("QUOTATION_EXPIRED");
     assertThat(status(request)).isEqualTo("OPEN");
+    expiry.run();
+    assertThat(get(REQUESTS + "/" + request, customer))
+        .bodyJson()
+        .extractingPath("$.editable")
+        .isEqualTo(true);
+    assertThat(get(REQUESTS + "/" + request + "/quotations", customer))
+        .bodyJson()
+        .extractingPath("$[0].closedReason")
+        .isEqualTo("EXPIRED");
+    quote(worker, request, 300_000, future(4), "10:00", 90);
+    jdbc.update(
+        "UPDATE service_requests SET updated_at=UTC_TIMESTAMP()-INTERVAL 8 DAY WHERE id=?",
+        request);
+    expiry.run();
+    assertThat(status(request)).isEqualTo("EXPIRED");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT active_quotation_count FROM service_requests WHERE id=?",
+                Integer.class,
+                request))
+        .isZero();
   }
 
   @Test

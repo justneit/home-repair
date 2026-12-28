@@ -55,7 +55,7 @@ export function RescheduleDialog({
       title="Đề xuất đổi lịch hẹn"
       detail={`Lịch hiện tại: ${timeRange(appointment)}, ${formatCalendarDate(
         appointment.date,
-      )}. Lịch chỉ thay đổi khi ${counterpart} đồng ý; trong lúc chờ, lịch cũ vẫn giữ nguyên.`}
+      )}. Lịch chỉ thay đổi khi ${counterpart} đồng ý; lịch cũ được giữ nếu không có phản hồi trong 24 giờ hoặc đã đến giờ hẹn cũ hay còn dưới 30 phút trước giờ mới.`}
       action="Gửi đề xuất"
       actionVariant="default"
       pendingLabel="Đang gửi…"

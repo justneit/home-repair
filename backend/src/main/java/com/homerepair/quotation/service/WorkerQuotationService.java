@@ -115,7 +115,7 @@ public class WorkerQuotationService {
     if (!worker.available()) {
       throw new ApiException(ErrorCode.WORKER_UNAVAILABLE);
     }
-    request.requireOpenForQuotations();
+    request.requireLive(now());
     if (quotations.findActive(requestId, worker.profileId()).isPresent()) {
       throw new ApiException(ErrorCode.QUOTATION_ALREADY_SUBMITTED);
     }
@@ -143,7 +143,7 @@ public class WorkerQuotationService {
   public WorkerDetail update(AuthenticatedUser principal, Long id, QuotationForm form) {
     Worker worker = eligibility.signedIn(principal);
     Quotation quotation = lockOwn(worker, id);
-    quotation.getRequest().requireOpenForQuotations();
+    quotation.getRequest().requireLive(now());
     if (!quotation.isActive()) {
       throw new ApiException(ErrorCode.QUOTATION_STATUS_CONFLICT);
     }

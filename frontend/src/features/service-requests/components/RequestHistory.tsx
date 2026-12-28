@@ -16,6 +16,7 @@ import type { RequestEvent, ServiceRequestAction } from '@/features/service-requ
 
 const ICON: Record<ServiceRequestAction, typeof Send> = {
   CREATED: Send,
+  EXPIRED: AlertTriangle,
   UPDATED: PencilLine,
   CANCELLED: Ban,
   WORKER_ASSIGNED: UserCheck,
