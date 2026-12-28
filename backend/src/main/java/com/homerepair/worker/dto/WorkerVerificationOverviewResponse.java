@@ -13,4 +13,6 @@ public record WorkerVerificationOverviewResponse(
     @Schema(description = "Account name, used to prefill the form") String fullName,
     @Schema(description = "Most recent application, null if none was submitted")
         ApplicationResponse currentApplication,
+    @Schema(description = "Whether the automated identity check has not finished yet")
+        boolean identityCheckRunning,
     List<VerificationEventResponse> history) {}

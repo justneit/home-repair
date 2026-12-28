@@ -14,6 +14,9 @@ import com.homerepair.worker.dto.AdminApplicationDetailResponse.WorkerAccount;
 import com.homerepair.worker.dto.AdminApplicationSummaryResponse;
 import com.homerepair.worker.dto.ApplicationResponse;
 import com.homerepair.worker.dto.VerificationEventResponse;
+import com.homerepair.worker.ekyc.EkycChecks;
+import com.homerepair.worker.ekyc.EkycOutcome;
+import com.homerepair.worker.ekyc.EkycService;
 import com.homerepair.worker.entity.WorkerProfile;
 import com.homerepair.worker.entity.WorkerVerificationApplication;
 import com.homerepair.worker.entity.WorkerVerificationEvent;
@@ -26,6 +29,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -47,6 +51,8 @@ public class WorkerVerificationReviewService {
   private final Clock clock;
   private final AdminAudit audit;
   private final WorkerServiceAreas areas;
+  private final EkycChecks ekycChecks;
+  private final EkycService ekyc;
 
   public WorkerVerificationReviewService(
       BusinessNotifications notifications,
@@ -57,7 +63,11 @@ public class WorkerVerificationReviewService {
       WalletStore wallets,
       Clock clock,
       AdminAudit audit,
-      WorkerServiceAreas areas) {
+      WorkerServiceAreas areas,
+      EkycChecks ekycChecks,
+      EkycService ekyc) {
+    this.ekycChecks = ekycChecks;
+    this.ekyc = ekyc;
     this.areas = areas;
     this.notifications = notifications;
     this.applicationRepository = applicationRepository;
@@ -115,6 +125,7 @@ public class WorkerVerificationReviewService {
             profile.getVerificationStatus(),
             worker.getCreatedAt()),
         ApplicationResponse.from(application, true),
+        ekycChecks.find(applicationId).orElse(null),
         current,
         allowedActions,
         applicationRepository.findByProfileIdOrderBySubmittedAtDescIdDesc(profile.getId()).stream()
@@ -126,8 +137,25 @@ public class WorkerVerificationReviewService {
   }
 
   @Transactional(isolation = Isolation.READ_COMMITTED)
-  public AdminApplicationDetailResponse approve(Long applicationId, Long adminId) {
-    return decide(applicationId, adminId, VerificationAction.APPROVED, null);
+  public AdminApplicationDetailResponse approve(Long applicationId, Long adminId, String reason) {
+    return decide(applicationId, adminId, VerificationAction.APPROVED, reason);
+  }
+
+  /** Runs a failed identity check again (each run is paid, so it is audited). */
+  @Transactional
+  public AdminApplicationDetailResponse retryEkyc(Long applicationId, Long adminId) {
+    getApplication(applicationId);
+    if (!ekyc.retryFailed(applicationId)) {
+      throw new ApiException(ErrorCode.VERIFICATION_STATUS_CONFLICT);
+    }
+    audit.record(
+        AdminAudit.Entry.of(
+            adminId,
+            "WORKER_EKYC_RETRY",
+            AdminAudit.Category.VERIFICATION,
+            "WORKER_APPLICATION",
+            applicationId));
+    return detail(applicationId);
   }
 
   @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -173,6 +201,7 @@ public class WorkerVerificationReviewService {
     switch (action) {
       case APPROVED -> {
         application.approve(admin, now);
+        requireReasonUnlessEkycPassed(applicationId, reason);
         areas.initializeFromApplication(profile, application.getServiceAreas());
         profile.approved(now);
         userRepository
@@ -192,6 +221,7 @@ public class WorkerVerificationReviewService {
       }
       default -> throw new IllegalArgumentException("Not a decision: " + action);
     }
+    ekycChecks.cancelUnfinished(applicationId);
     eventRepository.save(
         WorkerVerificationEvent.record(
             profile, application, action, from, application.getStatus(), reason, admin, now));
@@ -208,6 +238,20 @@ public class WorkerVerificationReviewService {
             .change(from.name(), application.getStatus().name())
             .outcome(action.name()));
     return detail(applicationId);
+  }
+
+  /** Applications without a check (eKYC disabled, or older ones) are approved as before. */
+  private void requireReasonUnlessEkycPassed(Long applicationId, String reason) {
+    boolean passed =
+        ekycChecks
+            .find(applicationId)
+            .map(check -> check.outcome() == EkycOutcome.PASS)
+            .orElse(true);
+    if (!passed && (reason == null || reason.length() < 5)) {
+      throw new ApiException(
+          ErrorCode.VALIDATION_ERROR,
+          Map.of("reason", "A reason is required because the identity check did not pass"));
+    }
   }
 
   private WorkerVerificationApplication getApplication(Long applicationId) {

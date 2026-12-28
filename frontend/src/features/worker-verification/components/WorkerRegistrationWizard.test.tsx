@@ -78,6 +78,9 @@ describe('WorkerRegistrationWizard', () => {
       verificationToken: 'verified-token',
       expiresInSeconds: 3600,
     });
+    vi.mocked(workerVerificationApi.getRequirements).mockResolvedValue({
+      facePhotoRequired: false,
+    });
     vi.mocked(workerVerificationApi.listAreas).mockResolvedValue([
       { provinceCode: '48', wardCode: null, name: 'Thành phố Đà Nẵng' },
       { provinceCode: '48', wardCode: '20341', name: tamKy },

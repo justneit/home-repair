@@ -3,9 +3,11 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { FormField } from '@/features/auth/components/FormField';
 import { fieldA11y } from '@/features/auth/lib/field-a11y';
+import { FacePhotoField } from '@/features/worker-verification/components/FacePhotoField';
 import { CertificatesField, FileField } from '@/features/worker-verification/components/FileField';
 import { ServiceAreasInput } from '@/features/worker-verification/components/ServiceAreasInput';
 import { ServiceCategoryPicker } from '@/features/worker-verification/components/ServiceCategoryPicker';
+import { useFacePhotoRequired } from '@/features/worker-verification/hooks/useFacePhotoRequired';
 import { DOCUMENT_LABEL } from '@/features/worker-verification/lib/labels';
 import {
   CERTIFICATE_TYPES,
@@ -99,9 +101,16 @@ const IMAGE_PARTS = [
   {
     name: 'idCardFront',
     type: 'ID_CARD_FRONT',
-    description: 'Chụp đủ 4 góc, rõ chữ, không lóa sáng.',
+    description:
+      'Chụp thẻ thật, đủ 4 góc, rõ chữ, không lóa. Không dùng bản photo hay ảnh màn hình.',
+    cameraFileName: 'cccd-mat-truoc.jpg',
   },
-  { name: 'idCardBack', type: 'ID_CARD_BACK', description: 'Chụp đủ 4 góc, rõ chữ.' },
+  {
+    name: 'idCardBack',
+    type: 'ID_CARD_BACK',
+    description: 'Chụp thẻ thật, đủ 4 góc, rõ chữ, không lóa.',
+    cameraFileName: 'cccd-mat-sau.jpg',
+  },
   {
     name: 'portrait',
     type: 'PORTRAIT',
@@ -111,6 +120,7 @@ const IMAGE_PARTS = [
   name: keyof ApplicationInput;
   type: DocumentType;
   description: string;
+  cameraFileName?: string;
 }[];
 
 function maxBirthDate(): string {
@@ -135,6 +145,11 @@ export function IdentityFields({
     control,
     formState: { errors },
   } = useFormContext<ApplicationInput>();
+  const facePhotoRequired = useFacePhotoRequired();
+  // The face photo taken by camera replaces the portrait.
+  const imageParts = IMAGE_PARTS.filter(
+    (part) => part.name !== 'portrait' || !facePhotoRequired || errors.portrait,
+  );
 
   return (
     <div className="grid gap-6">
@@ -163,7 +178,7 @@ export function IdentityFields({
       </div>
 
       <div className="grid gap-5 md:grid-cols-2">
-        {IMAGE_PARTS.map((part) => (
+        {imageParts.map((part) => (
           <Controller
             key={part.name}
             name={part.name}
@@ -175,6 +190,7 @@ export function IdentityFields({
                 description={part.description}
                 value={field.value}
                 onChange={field.onChange}
+                cameraFileName={'cameraFileName' in part ? part.cameraFileName : undefined}
                 error={errors[part.name]?.message}
                 emptyContent={
                   keptDocuments?.[part.type] ? (
@@ -189,6 +205,21 @@ export function IdentityFields({
           />
         ))}
       </div>
+
+      {(facePhotoRequired || errors.facePhoto) && (
+        <Controller
+          name="facePhoto"
+          control={control}
+          render={({ field }) => (
+            <FacePhotoField
+              value={field.value}
+              onChange={field.onChange}
+              error={errors.facePhoto?.message}
+              kept={Boolean(keptDocuments?.FACE_PHOTO)}
+            />
+          )}
+        />
+      )}
 
       <Controller
         name="certificates"
@@ -222,6 +253,7 @@ export function ConsentField() {
     formState: { errors },
   } = useFormContext<ApplicationInput>();
   const error = errors.identityDocumentConsent?.message;
+  const facePhotoRequired = useFacePhotoRequired();
 
   return (
     <div className="grid gap-2">
@@ -234,8 +266,11 @@ export function ConsentField() {
           {...register('identityDocumentConsent')}
         />
         <span>
-          Tôi đồng ý cho Homivo xử lý ảnh CCCD, ảnh chân dung và thông tin cá nhân của tôi chỉ để
-          xác minh danh tính thợ. Giấy tờ được lưu trữ riêng tư, chỉ tôi và quản trị viên được xem.
+          Tôi đồng ý cho Homivo xử lý ảnh CCCD{!facePhotoRequired && ', ảnh chân dung'} và thông tin
+          cá nhân của tôi chỉ để xác minh danh tính thợ. Giấy tờ được lưu trữ riêng tư, chỉ tôi và
+          quản trị viên được xem trên Homivo.
+          {facePhotoRequired &&
+            ' Tôi cũng đồng ý cho Homivo xử lý ảnh chụp trực tiếp và dữ liệu khuôn mặt của tôi, và gửi ảnh CCCD cùng ảnh khuôn mặt này cho VNPT eKYC để đọc và kiểm tra giấy tờ, kiểm tra người thật và so khớp khuôn mặt.'}
         </span>
       </label>
       {error && (

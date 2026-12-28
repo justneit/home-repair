@@ -5,7 +5,7 @@ const questions = [
   {
     question: 'Đăng ký làm Homier cần chuẩn bị những gì?',
     answer:
-      'Bạn cần đủ 18 tuổi, có email và số điện thoại. Hãy chuẩn bị ảnh đại diện, ảnh chân dung và ảnh hai mặt CCCD. Bạn cũng có thể đính kèm chứng chỉ nghề nếu có.',
+      'Bạn cần đủ 18 tuổi, có email và số điện thoại. Hãy chuẩn bị ảnh đại diện và ảnh hai mặt CCCD. Nên dùng thiết bị có camera vì bạn có thể cần chụp khuôn mặt trực tiếp. Bạn cũng có thể đính kèm chứng chỉ nghề nếu có.',
   },
   {
     question: 'Tham gia Homivo có mất phí không?',

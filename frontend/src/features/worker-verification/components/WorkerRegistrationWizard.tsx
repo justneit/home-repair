@@ -9,7 +9,7 @@ import {
   Loader2,
   Pencil,
 } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { FormProvider, useForm, useFormContext, type FieldErrors } from 'react-hook-form';
 import { useNavigate } from 'react-router';
 import { Alert } from '@/components/ui/alert';
@@ -32,6 +32,7 @@ import {
   IdentityFields,
   ProfessionalFields,
 } from '@/features/worker-verification/components/ApplicationFields';
+import { useFacePhotoRequired } from '@/features/worker-verification/hooks/useFacePhotoRequired';
 import { DOCUMENT_LABEL, formatDate } from '@/features/worker-verification/lib/labels';
 import {
   backendFieldMessage,
@@ -75,8 +76,11 @@ export function WorkerRegistrationWizard() {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const previousStep = useRef(step);
 
+  const facePhotoRequired = useFacePhotoRequired();
+  const schema = useMemo(() => workerRegistrationSchema(facePhotoRequired), [facePhotoRequired]);
+
   const methods = useForm<WorkerRegistrationInput, unknown, WorkerRegistrationValues>({
-    resolver: zodResolver(workerRegistrationSchema),
+    resolver: zodResolver(schema),
     defaultValues: {
       fullName: '',
       email: '',
@@ -93,6 +97,7 @@ export function WorkerRegistrationWizard() {
       idCardFront: null,
       idCardBack: null,
       portrait: null,
+      facePhoto: null,
       certificates: [],
       identityDocumentConsent: false,
     },
@@ -126,7 +131,8 @@ export function WorkerRegistrationWizard() {
           profilePhoto: values.profilePhoto,
           idCardFront: values.idCardFront,
           idCardBack: values.idCardBack,
-          portrait: values.portrait,
+          portrait: facePhotoRequired ? null : values.portrait,
+          facePhoto: values.facePhoto,
           certificates: values.certificates,
         },
       ),
@@ -437,7 +443,11 @@ function ReviewSummary({ onEdit }: { onEdit: (step: number) => void }) {
         <ReviewItem label={DOCUMENT_LABEL.PROFILE_PHOTO} value={values.profilePhoto?.name} />
         <ReviewItem label={DOCUMENT_LABEL.ID_CARD_FRONT} value={values.idCardFront?.name} />
         <ReviewItem label={DOCUMENT_LABEL.ID_CARD_BACK} value={values.idCardBack?.name} />
-        <ReviewItem label={DOCUMENT_LABEL.PORTRAIT} value={values.portrait?.name} />
+        {values.facePhoto ? (
+          <ReviewItem label={DOCUMENT_LABEL.FACE_PHOTO} value="Đã chụp" />
+        ) : (
+          <ReviewItem label={DOCUMENT_LABEL.PORTRAIT} value={values.portrait?.name} />
+        )}
         <ReviewItem
           label={DOCUMENT_LABEL.CERTIFICATE}
           value={

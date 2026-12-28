@@ -1,7 +1,9 @@
-import { FileText, ImageUp, X } from 'lucide-react';
+import { Camera, FileText, ImageUp, X } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { BlobImage } from '@/components/BlobImage';
+import { useCamera } from '@/features/worker-verification/hooks/useCamera';
 import { formatFileSize } from '@/features/worker-verification/lib/labels';
 import { IMAGE_TYPES } from '@/features/worker-verification/schemas/worker-schemas';
 
@@ -14,6 +16,8 @@ interface FileFieldProps {
   error?: string;
   /** Shown when nothing is selected, e.g. the file kept from a previous application. */
   emptyContent?: ReactNode;
+  /** Also offers the (rear) camera; the photo gets this file name. */
+  cameraFileName?: string;
 }
 
 /** Single image picker with preview. The native input stays focusable for keyboard users. */
@@ -25,13 +29,20 @@ export function FileField({
   onChange,
   error,
   emptyContent,
+  cameraFileName,
 }: FileFieldProps) {
-  const describedBy = [description && `${id}-hint`, error && `${id}-error`]
+  const { phase, problem, previewRef, open, close, takePhoto } = useCamera({
+    facing: 'environment',
+    fileName: cameraFileName ?? 'anh.jpg',
+    onPhoto: onChange,
+  });
+  const message = problem ?? error;
+  const describedBy = [description && `${id}-hint`, message && `${id}-error`]
     .filter(Boolean)
     .join(' ');
 
   return (
-    <div className="grid gap-2">
+    <div className="grid content-start gap-2">
       <Label htmlFor={id}>{label}</Label>
       {description && (
         <p id={`${id}-hint`} className="text-xs text-muted-foreground">
@@ -40,18 +51,28 @@ export function FileField({
       )}
       <div
         className={
-          'flex items-center gap-3 rounded-xl border border-dashed bg-card p-3 transition-colors hover:border-primary/60 has-[input:focus-visible]:ring-[3px] has-[input:focus-visible]:ring-ring/40 ' +
-          (error ? 'border-destructive' : 'border-input')
+          'flex flex-wrap items-center gap-3 rounded-xl border border-dashed bg-card p-3 transition-colors hover:border-primary/60 has-[input:focus-visible]:ring-[3px] has-[input:focus-visible]:ring-ring/40 ' +
+          (message ? 'border-destructive' : 'border-input')
         }
       >
-        <div className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-lg bg-muted">
+        <div
+          className={
+            'grid shrink-0 place-items-center overflow-hidden rounded-lg bg-muted ' +
+            // Large enough to check that the text of a card is readable.
+            (cameraFileName && value ? 'aspect-video w-full' : 'size-16')
+          }
+        >
           {value ? (
-            <BlobImage blob={value} alt={`Xem trước ${label}`} className="size-full object-cover" />
+            <BlobImage
+              blob={value}
+              alt={`Xem trước ${label}`}
+              className={`size-full ${cameraFileName ? 'object-contain' : 'object-cover'}`}
+            />
           ) : (
             <ImageUp className="size-6 text-muted-foreground" aria-hidden="true" />
           )}
         </div>
-        <div className="min-w-0 flex-1 text-sm">
+        <div className={`flex-1 text-sm ${cameraFileName ? 'min-w-32' : 'min-w-0'}`}>
           {value ? (
             <>
               <p className="truncate font-medium">{value.name}</p>
@@ -62,6 +83,19 @@ export function FileField({
           )}
         </div>
         <div className="flex shrink-0 items-center gap-1">
+          {cameraFileName && phase !== 'ready' && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-label={`Chụp ${label} bằng camera`}
+              onClick={open}
+              disabled={phase === 'starting'}
+            >
+              <Camera aria-hidden="true" />
+              {phase === 'starting' ? 'Đang mở...' : value ? 'Chụp lại' : 'Chụp ảnh'}
+            </Button>
+          )}
           <label
             htmlFor={id}
             className="inline-flex h-8 cursor-pointer items-center rounded-full border bg-card px-3.5 text-xs font-semibold transition-colors hover:border-primary/30 hover:bg-accent"
@@ -84,17 +118,43 @@ export function FileField({
           type="file"
           accept={IMAGE_TYPES.join(',')}
           className="sr-only"
-          aria-invalid={error ? true : undefined}
+          aria-invalid={message ? true : undefined}
           aria-describedby={describedBy || undefined}
           onChange={(event) => {
+            close();
             onChange(event.target.files?.[0] ?? null);
             event.target.value = '';
           }}
         />
+        {cameraFileName && (
+          <div className={phase === 'ready' ? 'grid w-full gap-3' : 'hidden'}>
+            <video
+              ref={previewRef}
+              autoPlay
+              muted
+              playsInline
+              aria-label={`Camera chụp ${label}`}
+              className="aspect-video w-full rounded-lg bg-muted object-contain"
+            />
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" size="sm" onClick={takePhoto}>
+                <Camera aria-hidden="true" />
+                Chụp
+              </Button>
+              <Button type="button" size="sm" variant="outline" onClick={close}>
+                Hủy
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
-      {error && (
-        <p id={`${id}-error`} className="text-sm text-destructive">
-          {error}
+      {message && (
+        <p
+          id={`${id}-error`}
+          role={problem ? 'alert' : undefined}
+          className="text-sm text-destructive"
+        >
+          {message}
         </p>
       )}
     </div>

@@ -153,6 +153,12 @@ export function WorkerVerificationView() {
               <p>Đã gửi hồ sơ thành công. Chúng tôi sẽ thông báo kết quả tại trang này.</p>
             </Alert>
           )}
+          {latestStatus === 'PENDING' && overview.identityCheckRunning && (
+            <p className="text-sm text-muted-foreground">
+              Hệ thống đang kiểm tra giấy tờ và ảnh khuôn mặt của bạn trước khi quản trị viên xem
+              xét.
+            </p>
+          )}
           {reason && (
             <Alert variant="destructive">
               <AlertCircle aria-hidden="true" />

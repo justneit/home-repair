@@ -7,6 +7,7 @@ import type {
   ApplicationFiles,
   ApplicationPayload,
   PageResponse,
+  RegistrationRequirements,
   WorkerProfile,
   WorkerRegistrationPayload,
   WorkerVerificationOverview,
@@ -26,6 +27,7 @@ export interface RegistrationArea {
 
 export const verificationKeys = {
   areas: ['worker-verification', 'areas'] as const,
+  requirements: ['worker-verification', 'requirements'] as const,
   mine: ['worker-verification', 'mine'] as const,
   profile: ['worker', 'profile'] as const,
   adminList: (params: AdminSearchParams) =>
@@ -42,7 +44,8 @@ export function buildApplicationFormData(
 ): FormData {
   const formData = new FormData();
   formData.append('data', new Blob([JSON.stringify(data)], { type: 'application/json' }));
-  for (const part of ['profilePhoto', 'idCardFront', 'idCardBack', 'portrait'] as const) {
+  const parts = ['profilePhoto', 'idCardFront', 'idCardBack', 'portrait', 'facePhoto'] as const;
+  for (const part of parts) {
     const file = files[part];
     if (file) formData.append(part, file);
   }
@@ -54,6 +57,11 @@ export function buildApplicationFormData(
 
 export const workerVerificationApi = {
   listAreas: () => apiClient.get<RegistrationArea[]>('/v1/service-areas').then(({ data }) => data),
+
+  getRequirements: () =>
+    apiClient
+      .get<RegistrationRequirements>('/v1/auth/register/worker/requirements')
+      .then(({ data }) => data),
 
   /** Public worker registration (account + first application). */
   register: (data: WorkerRegistrationPayload, files: ApplicationFiles) =>
@@ -94,9 +102,10 @@ export const workerVerificationApi = {
       .get<AdminApplicationDetail>(`${ADMIN_PATH}/${applicationId}`)
       .then((response) => response.data),
 
-  approve: (applicationId: number) =>
+  /** `reason` is an internal note, required when the identity check did not pass. */
+  approve: (applicationId: number, reason?: string) =>
     apiClient
-      .post<AdminApplicationDetail>(`${ADMIN_PATH}/${applicationId}/approve`)
+      .post<AdminApplicationDetail>(`${ADMIN_PATH}/${applicationId}/approve`, { reason })
       .then((response) => response.data),
 
   reject: (applicationId: number, reason: string) =>
@@ -107,6 +116,11 @@ export const workerVerificationApi = {
   revoke: (applicationId: number, reason: string) =>
     apiClient
       .post<AdminApplicationDetail>(`${ADMIN_PATH}/${applicationId}/revoke`, { reason })
+      .then((response) => response.data),
+
+  retryEkyc: (applicationId: number) =>
+    apiClient
+      .post<AdminApplicationDetail>(`${ADMIN_PATH}/${applicationId}/ekyc/retry`)
       .then((response) => response.data),
 
   getAdminDocument: (documentId: number) =>

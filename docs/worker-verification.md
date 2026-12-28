@@ -15,7 +15,8 @@ and `frontend/src/features/{worker-verification,service-categories}`.
 - Only **`APPROVED`** workers may use service-provider functions (`/api/v1/worker/**` except
   verification and [profile management](worker-profile.md)). Effective approval is checked against the
   database on every request, so approval and revocation take effect immediately.
-- Verification is **manual**: no eKYC, OCR or face recognition.
+- An administrator takes every decision. An optional [automated identity check](#automated-identity-check-ekyc)
+  (OCR, liveness, face match through VNPT eKYC) advises them.
 
 ## Verification statuses
 
@@ -60,7 +61,8 @@ UNVERIFIED ──submit──► PENDING ──approve──► APPROVED ──r
    profile has no structured areas, exact matches populate `worker_service_areas` for job matching.
    A province covers all its wards. Unmatched legacy text stays on the application only.
 3. **Identity**: date of birth (≥ 18 years, Vietnam time), residential address, profile photo,
-   CCCD front, CCCD back, portrait photo (required, JPEG/PNG/WEBP), certificates (optional, up to 5,
+   CCCD front, CCCD back (required, JPEG/PNG/WEBP), a face photo taken by camera while eKYC is enabled or
+   else an uploaded portrait photo (required), certificates (optional, up to 5,
    JPEG/PNG/WEBP/PDF). Max 5 MB per file.
 4. **Review and submit**: summary with edit links, mandatory consent to identity-document
    processing, then one multipart request.
@@ -112,24 +114,72 @@ applications but stay attached to existing applications. Names are unique (case-
 accent-insensitive, following the column collation). The initial eight categories are seeded by a
 migration.
 
+## Automated identity check (eKYC)
+
+Package `com.homerepair.worker.ekyc`. While it is enabled, an application also needs a face photo
+(part `facePhoto`, JPEG/PNG/WEBP, max 5 MB), taken with the camera in the form. The two card sides can be
+taken with the camera or uploaded.
+
+1. Submitting creates a `QUEUED` row in `worker_ekyc_checks` in the same transaction. A background job
+   (every 10 s) runs the check, so a provider outage never blocks a submission.
+2. The three images are uploaded to VNPT (`/file-service/v1/addFile`). VNPT then reads both sides of the card
+   (`/ai/v1/ocr/id`), checks that the front is a physical card (`/ai/v1/card/liveness`), compares the face photo
+   with the front (`/ai/v1/face/compare`) and checks that it shows a live person (`/ai/v1/face/liveness`).
+   That is 3 uploads and 4 checks per attempt; how they count against the quota depends on the VNPT plan.
+3. The result is compared with the declared data (case and diacritics are ignored in names):
+
+| Outcome | Reasons |
+| --- | --- |
+| `FAIL` | not a live person, not a physical card, face mismatch, expired card, identity number used by another worker |
+| `REVIEW` | name or date of birth differs, card/photo unreadable, signs of an edited or copied card, sides do not match, low OCR confidence, expiry or authenticity unknown |
+| `PASS` | none of the above |
+
+4. Admins see the result on the detail page. Approving without a `PASS` (also while the check is
+   unfinished or `FAILED`) needs a reason, which is stored in the history and audit log and is never shown
+   to the worker. Workers only see that a check is running. Applications without a check are approved as
+   before.
+
+Outages are retried up to 3 times, then the check is `FAILED`; an admin can run it again. An early decision
+cancels an unfinished check. `APP_EKYC_MAX_CHECKS_PER_DAY` limits the applications checked per 24 hours.
+
+| `APP_EKYC_MODE` | Behaviour |
+| --- | --- |
+| `auto` (default) | VNPT if any `VNPT_EKYC_*` credential is set (then all three are required). Otherwise simulated results in the `dev` profile, off elsewhere |
+| `vnpt` / `mock` / `off` | Forced. `mock` looks at no image; never use it in production |
+
+Credentials come from "Quản lý token" in the VNPT eKYC dashboard: `VNPT_EKYC_TOKEN_ID`, `VNPT_EKYC_TOKEN_KEY` and
+`VNPT_EKYC_ACCESS_TOKEN`. **The access token expires after 8 hours** and is not renewed automatically: the
+documentation we have does not describe how. With an expired token checks end as `FAILED`; set a new token,
+restart the backend and use "Chạy lại kiểm tra".
+
+With VNPT, `EKYC_ID_HASH_SECRET` (at least 32 characters, `openssl rand -hex 32`) is required: only an HMAC of
+the identity number and its last 4 digits are stored. Changing the secret breaks duplicate detection.
+`APP_EKYC_MOCK_OUTCOME` (`PASS`, `REVIEW`, `FAIL`) selects the simulated result in dev.
+
+The camera needs HTTPS (or `http://localhost`). The consent text names VNPT eKYC. Limits: the chip of the card
+is not read and nothing is compared with the police database; a modified client can upload a prepared
+photo, which only the liveness check can detect. Liveness from one photo is weaker than from a video.
+
 ## API
 
 All errors use the standard `ErrorResponse`. Multipart requests send a JSON part named `data`
 (`Content-Type: application/json`) plus the file parts `profilePhoto`, `idCardFront`, `idCardBack`,
-`portrait` and repeated `certificates`.
+`facePhoto` (while eKYC is enabled, then `portrait` is ignored) or else `portrait`, and repeated `certificates`.
 
 | Method & path | Access | Purpose |
 | --- | --- | --- |
 | `GET /api/v1/service-areas` | Public | Province and ward catalogue for registration (provinceCode, wardCode, name) |
 | `GET /api/v1/service-categories` | Public | Active categories in display order |
 | `POST /api/v1/auth/register/worker` | Public, trusted `Origin` | Register worker + first application (201) |
+| `GET /api/v1/auth/register/worker/requirements` | Public | Whether a face photo is required |
 | `GET /api/v1/worker/verification` | WORKER (any status) | Status, `canSubmit`, current application, history |
 | `POST /api/v1/worker/verification/applications` | WORKER (any status) | Submit/resubmit (multipart) |
 | `GET /api/v1/worker/verification/documents/{id}` | WORKER, owner only | Own document (404 for others' documents) |
 | `GET /api/v1/worker/profile` | WORKER, **APPROVED** | Professional profile |
 | `GET /api/v1/admin/worker-verifications?status&q&categoryId&page&size` | ADMIN | Paged list |
 | `GET /api/v1/admin/worker-verifications/{applicationId}` | ADMIN | Detail, allowed actions, history |
-| `POST /api/v1/admin/worker-verifications/{applicationId}/approve` | ADMIN | Approve |
+| `POST /api/v1/admin/worker-verifications/{applicationId}/approve` | ADMIN | Approve; `{ "reason": "…" }` required unless eKYC passed or was not run |
+| `POST /api/v1/admin/worker-verifications/{applicationId}/ekyc/retry` | ADMIN | Run a `FAILED` check again |
 | `POST /api/v1/admin/worker-verifications/{applicationId}/reject` | ADMIN | `{ "reason": "…" }` |
 | `POST /api/v1/admin/worker-verifications/{applicationId}/revoke` | ADMIN | `{ "reason": "…" }` |
 | `GET /api/v1/admin/worker-verifications/documents/{id}` | ADMIN | Any document |
@@ -151,6 +201,8 @@ Swagger UI (dev profile) documents all endpoints, including the multipart encodi
 | `V20261204090000__create_service_categories_table.sql` | `service_categories` + the 8 initial categories |
 | `V20261204090100__create_worker_verification_tables.sql` | `worker_profiles`, `worker_verification_applications`, `worker_application_categories`, `worker_application_service_areas`, `worker_verification_documents`, `worker_verification_events` |
 | `V20261204090200__backfill_worker_profiles.sql` | One `UNVERIFIED` profile per existing WORKER account (accounts unchanged) |
+| `V20261225100000__create_worker_ekyc_checks.sql` | `worker_ekyc_checks`, document type `FACE_VIDEO` (no longer collected) |
+| `V20261226090000__use_vnpt_ekyc_with_face_photo.sql` | Provider `VNPT`, document type `FACE_PHOTO` |
 
 - `worker_profiles`: one per worker (`user_id` unique), `verification_status`,
   `current_application_id`, `approved_application_id`, `approved_at`.
@@ -204,7 +256,7 @@ Swagger UI (dev profile) documents all endpoints, including the multipart encodi
 - Backend: `WorkerVerificationIntegrationTest` (registration, rollback, pending access, admin
   list/approve/reject/revoke, resubmission, invalid transitions, document access, legacy workers and
   the backfill migration), `ServiceCategoryIntegrationTest`, `FileStorageServiceTest`,
-  `UploadedFileValidatorTest`. Test uploads go to `backend/target/test-storage`.
+  `UploadedFileValidatorTest`, and `ekyc/*Test` (provider responses are simulated; VNPT is never called). Test uploads go to `backend/target/test-storage`.
 - Frontend: `WorkerRegistrationWizard.test.tsx`, `WorkerVerification.test.tsx`,
   `admin/AdminWorkerVerifications.test.tsx`.
 

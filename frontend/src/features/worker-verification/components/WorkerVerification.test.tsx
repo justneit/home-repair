@@ -91,6 +91,9 @@ describe('worker verification', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(workerVerificationApi.listAreas).mockResolvedValue([]);
+    vi.mocked(workerVerificationApi.getRequirements).mockResolvedValue({
+      facePhotoRequired: false,
+    });
     authStore.reset();
     vi.mocked(authApi.me).mockImplementation(() => new Promise(() => {}));
     vi.mocked(workerVerificationApi.getMyDocument).mockResolvedValue(new Blob(['x']));
@@ -166,6 +169,53 @@ describe('worker verification', () => {
     });
     expect(files.idCardFront).toBe(front);
     expect(files.profilePhoto).toBeNull();
+  });
+
+  it('asks for a face photo when the previous application has none', async () => {
+    signInWorker('REJECTED');
+    vi.mocked(workerVerificationApi.getRequirements).mockResolvedValue({
+      facePhotoRequired: true,
+    });
+    vi.mocked(workerVerificationApi.getMine).mockResolvedValue(
+      overview({
+        status: 'REJECTED',
+        canSubmit: true,
+        currentApplication: { ...application, status: 'REJECTED' },
+      }),
+    );
+    renderApp('/worker/verification?edit=1');
+
+    expect(
+      await screen.findByRole('group', { name: 'Ảnh khuôn mặt chụp trực tiếp' }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('CCCD mặt trước')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Ảnh chân dung')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('checkbox', { name: /VNPT eKYC/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi hồ sơ xác minh' }));
+    expect(await screen.findByText('Vui lòng chụp ảnh khuôn mặt bằng camera')).toBeInTheDocument();
+    expect(workerVerificationApi.submit).not.toHaveBeenCalled();
+  });
+
+  it('asks for a portrait when no face photo is needed and none was sent', async () => {
+    signInWorker('REJECTED');
+    vi.mocked(workerVerificationApi.getMine).mockResolvedValue(
+      overview({
+        status: 'REJECTED',
+        canSubmit: true,
+        currentApplication: {
+          ...application,
+          status: 'REJECTED',
+          documents: application.documents.filter(({ type }) => type !== 'PORTRAIT'),
+        },
+      }),
+    );
+    renderApp('/worker/verification?edit=1');
+
+    expect(await screen.findByLabelText('Ảnh chân dung')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('checkbox', { name: /Tôi đồng ý/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi hồ sơ xác minh' }));
+    expect(await screen.findByText('Vui lòng tải lên ảnh chân dung')).toBeInTheDocument();
+    expect(workerVerificationApi.submit).not.toHaveBeenCalled();
   });
 
   it('shows the full form to workers who never submitted an application', async () => {

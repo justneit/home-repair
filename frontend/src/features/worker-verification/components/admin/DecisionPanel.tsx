@@ -28,10 +28,15 @@ export function DecisionPanel({ detail }: { detail: AdminApplicationDetail }) {
   const [reasonError, setReasonError] = useState<string>();
   const [done, setDone] = useState<Decision | null>(null);
   const applicationId = detail.application.id;
+  // Without a check (disabled, or an older application) approval works as before.
+  const ekycNotPassed = Boolean(detail.ekyc) && detail.ekyc?.outcome !== 'PASS';
+  const needsReason = pending !== 'APPROVE' || ekycNotPassed;
 
   const mutation = useMutation({
     mutationFn: (decision: Decision) => {
-      if (decision === 'APPROVE') return workerVerificationApi.approve(applicationId);
+      if (decision === 'APPROVE') {
+        return workerVerificationApi.approve(applicationId, reason.trim() || undefined);
+      }
       if (decision === 'REJECT') return workerVerificationApi.reject(applicationId, reason.trim());
       return workerVerificationApi.revoke(applicationId, reason.trim());
     },
@@ -58,7 +63,7 @@ export function DecisionPanel({ detail }: { detail: AdminApplicationDetail }) {
   };
 
   const confirm = () => {
-    if (pending !== 'APPROVE') {
+    if (needsReason) {
       const trimmed = reason.trim();
       if (trimmed.length < 5) {
         setReasonError('Vui lòng nhập lý do (ít nhất 5 ký tự)');
@@ -116,16 +121,18 @@ export function DecisionPanel({ detail }: { detail: AdminApplicationDetail }) {
         </div>
       ) : (
         <div className="grid gap-4 rounded-xl border bg-background/60 p-4">
-          {pending === 'APPROVE' ? (
+          {pending === 'APPROVE' && (
             <p className="text-sm">
               Xác nhận duyệt hồ sơ của <strong>{detail.application.fullName}</strong>? Hãy chắc chắn
               rằng thông tin và giấy tờ trùng khớp.
             </p>
-          ) : (
+          )}
+          {needsReason && (
             <div className="grid gap-2">
               <Label htmlFor="decision-reason">
-                {pending === 'REJECT' ? 'Lý do từ chối' : 'Lý do thu hồi'} (bắt buộc, thợ sẽ thấy lý
-                do này)
+                {pending === 'APPROVE'
+                  ? 'Lý do duyệt dù eKYC chưa đạt (bắt buộc, chỉ quản trị viên thấy)'
+                  : `${pending === 'REJECT' ? 'Lý do từ chối' : 'Lý do thu hồi'} (bắt buộc, thợ sẽ thấy lý do này)`}
               </Label>
               <Textarea
                 id="decision-reason"
@@ -138,7 +145,11 @@ export function DecisionPanel({ detail }: { detail: AdminApplicationDetail }) {
                   setReason(event.target.value);
                   setReasonError(undefined);
                 }}
-                placeholder="Ví dụ: Ảnh CCCD mặt trước bị mờ, vui lòng chụp lại."
+                placeholder={
+                  pending === 'APPROVE'
+                    ? 'Ví dụ: Đã gọi video và đối chiếu CCCD gốc.'
+                    : 'Ví dụ: Ảnh CCCD mặt trước bị mờ, vui lòng chụp lại.'
+                }
               />
               {reasonError && (
                 <p id="decision-reason-error" className="text-sm text-destructive">

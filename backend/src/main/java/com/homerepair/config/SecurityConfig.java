@@ -108,6 +108,8 @@ public class SecurityConfig {
                     "/api/v1/auth/refresh",
                     "/api/v1/auth/logout")
                 .permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/auth/register/worker/requirements")
+                .permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/auth/me")
                 .authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/v1/realtime")
