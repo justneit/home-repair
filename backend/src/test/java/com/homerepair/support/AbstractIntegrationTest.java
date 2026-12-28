@@ -109,6 +109,7 @@ public abstract class AbstractIntegrationTest {
     jdbc.update(
         "UPDATE worker_profiles SET current_application_id = NULL, approved_application_id = NULL");
     jdbc.update("DELETE FROM worker_verification_events");
+    jdbc.update("DELETE FROM worker_ekyc_checks");
     jdbc.update("DELETE FROM worker_verification_documents");
     jdbc.update("DELETE FROM worker_application_service_areas");
     jdbc.update("DELETE FROM worker_application_categories");

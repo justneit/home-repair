@@ -13,6 +13,7 @@ import com.homerepair.user.entity.User;
 import com.homerepair.user.validation.ContactNormalizer;
 import com.homerepair.worker.dto.ApplicationData;
 import com.homerepair.worker.dto.ApplicationFiles;
+import com.homerepair.worker.ekyc.EkycService;
 import com.homerepair.worker.entity.WorkerProfile;
 import com.homerepair.worker.entity.WorkerVerificationApplication;
 import com.homerepair.worker.entity.WorkerVerificationDocument;
@@ -71,6 +72,7 @@ public class ApplicationSubmissionService {
   private final WorkerVerificationEventRepository eventRepository;
   private final Clock clock;
   private final BusinessNotifications notifications;
+  private final EkycService ekyc;
 
   public ApplicationSubmissionService(
       ServiceCategoryService categoryService,
@@ -79,7 +81,9 @@ public class ApplicationSubmissionService {
       WorkerVerificationApplicationRepository applicationRepository,
       WorkerVerificationEventRepository eventRepository,
       Clock clock,
-      BusinessNotifications notifications) {
+      BusinessNotifications notifications,
+      EkycService ekyc) {
+    this.ekyc = ekyc;
     this.notifications = notifications;
     this.categoryService = categoryService;
     this.fileValidator = fileValidator;
@@ -111,6 +115,8 @@ public class ApplicationSubmissionService {
     Map<DocumentType, ValidatedFile> newFiles = new EnumMap<>(DocumentType.class);
     List<WorkerVerificationDocument> kept = new ArrayList<>();
     for (Map.Entry<DocumentType, String> part : REQUIRED_PARTS.entrySet()) {
+      // With eKYC the face photo taken on the spot replaces the portrait.
+      if (part.getKey() == DocumentType.PORTRAIT && ekyc.enabled()) continue;
       MultipartFile upload = partFor(files, part.getKey());
       WorkerVerificationDocument previousDocument = previousDocument(previous, part.getKey());
       if ((upload == null || upload.isEmpty()) && previousDocument != null) {
@@ -123,6 +129,8 @@ public class ApplicationSubmissionService {
         newFiles.put(part.getKey(), file);
       }
     }
+
+    prepareFacePhoto(files.facePhoto(), previous, newFiles, kept, errors);
 
     List<ValidatedFile> certificates = new ArrayList<>();
     if (files.certificates().size() > MAX_CERTIFICATES) {
@@ -161,6 +169,24 @@ public class ApplicationSubmissionService {
     return new PreparedApplication(normalized, categories, newFiles, certificates, kept);
   }
 
+  /** Without eKYC the photo would serve no purpose, so it is neither required nor stored. */
+  private void prepareFacePhoto(
+      MultipartFile upload,
+      WorkerVerificationApplication previous,
+      Map<DocumentType, ValidatedFile> newFiles,
+      List<WorkerVerificationDocument> kept,
+      Map<String, String> errors) {
+    if (!ekyc.enabled()) return;
+    WorkerVerificationDocument previousPhoto = previousDocument(previous, DocumentType.FACE_PHOTO);
+    if ((upload == null || upload.isEmpty()) && previousPhoto != null) {
+      kept.add(previousPhoto);
+      return;
+    }
+    ValidatedFile photo =
+        fileValidator.validate(upload, UploadedFileValidator.IMAGES, "facePhoto", errors);
+    if (photo != null) newFiles.put(DocumentType.FACE_PHOTO, photo);
+  }
+
   /**
    * Stores the files and persists a PENDING application for the (locked) profile, moves the profile
    * to PENDING and records the history entry.
@@ -186,7 +212,9 @@ public class ApplicationSubmissionService {
             data.serviceAreas(),
             now);
 
-    for (DocumentType type : REQUIRED_PARTS.keySet()) {
+    List<DocumentType> singleDocuments = new ArrayList<>(REQUIRED_PARTS.keySet());
+    singleDocuments.add(DocumentType.FACE_PHOTO);
+    for (DocumentType type : singleDocuments) {
       ValidatedFile file = prepared.newFiles().get(type);
       if (file != null) {
         application.addDocument(storeDocument(type, file));
@@ -204,7 +232,8 @@ public class ApplicationSubmissionService {
         .filter(d -> d.getDocumentType() == DocumentType.CERTIFICATE)
         .forEach(d -> application.addDocument(d.copy()));
 
-    applicationRepository.save(application);
+    applicationRepository.saveAndFlush(application);
+    ekyc.enqueue(application.getId());
     profile.submitted(application);
     eventRepository.save(
         WorkerVerificationEvent.record(
@@ -247,7 +276,9 @@ public class ApplicationSubmissionService {
       case ID_CARD_FRONT -> files.idCardFront();
       case ID_CARD_BACK -> files.idCardBack();
       case PORTRAIT -> files.portrait();
-      case CERTIFICATE -> throw new IllegalArgumentException("Certificates are a list");
+      case FACE_PHOTO -> files.facePhoto();
+      case FACE_VIDEO, CERTIFICATE ->
+          throw new IllegalArgumentException("Not a single upload: " + type);
     };
   }
 

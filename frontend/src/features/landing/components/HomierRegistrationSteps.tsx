@@ -18,7 +18,7 @@ const steps = [
     icon: IdCard,
     title: 'Xác minh danh tính',
     description:
-      'Điền ngày sinh, địa chỉ và tải lên ảnh đại diện, ảnh chân dung cùng ảnh hai mặt CCCD.',
+      'Điền ngày sinh, địa chỉ và tải lên ảnh đại diện cùng ảnh hai mặt CCCD. Chụp khuôn mặt bằng camera nếu được yêu cầu.',
   },
   {
     icon: FileCheck2,

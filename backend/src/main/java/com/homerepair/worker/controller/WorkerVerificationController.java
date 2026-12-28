@@ -85,11 +85,13 @@ public class WorkerVerificationController {
       @RequestPart(name = "idCardFront", required = false) MultipartFile idCardFront,
       @RequestPart(name = "idCardBack", required = false) MultipartFile idCardBack,
       @RequestPart(name = "portrait", required = false) MultipartFile portrait,
+      @RequestPart(name = "facePhoto", required = false) MultipartFile facePhoto,
       @RequestPart(name = "certificates", required = false) List<MultipartFile> certificates) {
     return verificationService.submit(
         principal.id(),
         data,
-        new ApplicationFiles(profilePhoto, idCardFront, idCardBack, portrait, certificates));
+        new ApplicationFiles(
+            profilePhoto, idCardFront, idCardBack, portrait, facePhoto, certificates));
   }
 
   @GetMapping("/documents/{documentId}")

@@ -70,7 +70,7 @@ class VerificationDecisionConcurrencyTest extends AbstractIntegrationTest {
               barrier.await();
               try {
                 return approve
-                    ? reviewService.approve(applicationId, adminId)
+                    ? reviewService.approve(applicationId, adminId, null)
                     : reviewService.reject(applicationId, adminId, "Giấy tờ không hợp lệ");
               } catch (ApiException ex) {
                 return ex.getErrorCode();

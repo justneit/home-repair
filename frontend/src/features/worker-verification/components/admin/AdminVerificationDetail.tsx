@@ -10,10 +10,13 @@ import {
 } from '@/features/worker-verification/api/worker-verification-api';
 import { ApplicationDetails } from '@/features/worker-verification/components/ApplicationDetails';
 import { DecisionPanel } from '@/features/worker-verification/components/admin/DecisionPanel';
+import { EkycCard } from '@/features/worker-verification/components/admin/EkycCard';
 import { VerificationHistory } from '@/features/worker-verification/components/VerificationHistory';
 import { VerificationStatusBadge } from '@/features/worker-verification/components/VerificationStatusBadge';
 import { formatDateTime } from '@/features/worker-verification/lib/labels';
 import { cn } from '@/lib/utils';
+
+const EKYC_REFRESH_MS = 5_000;
 
 const ACCOUNT_STATUS_LABEL = {
   ACTIVE: 'Hoạt động',
@@ -26,6 +29,10 @@ export function AdminVerificationDetail({ applicationId }: { applicationId: numb
   const query = useQuery({
     queryKey: verificationKeys.adminDetail(applicationId),
     queryFn: () => workerVerificationApi.adminDetail(applicationId),
+    refetchInterval: (current) => {
+      const status = current.state.data?.ekyc?.status;
+      return status === 'QUEUED' || status === 'RUNNING' ? EKYC_REFRESH_MS : false;
+    },
   });
 
   const backLink = (
@@ -121,6 +128,8 @@ export function AdminVerificationDetail({ applicationId }: { applicationId: numb
               <DecisionPanel detail={detail} />
             </CardContent>
           </Card>
+
+          <EkycCard detail={detail} />
 
           <Card>
             <CardHeader>

@@ -13,6 +13,8 @@ import com.homerepair.worker.dto.VerificationEventResponse;
 import com.homerepair.worker.dto.WorkerApplicationRequest;
 import com.homerepair.worker.dto.WorkerProfileResponse;
 import com.homerepair.worker.dto.WorkerVerificationOverviewResponse;
+import com.homerepair.worker.ekyc.EkycChecks;
+import com.homerepair.worker.ekyc.EkycStatus;
 import com.homerepair.worker.entity.WorkerProfile;
 import com.homerepair.worker.entity.WorkerVerificationApplication;
 import com.homerepair.worker.enums.DocumentType;
@@ -21,7 +23,9 @@ import com.homerepair.worker.repository.WorkerProfileRepository;
 import com.homerepair.worker.repository.WorkerVerificationEventRepository;
 import com.homerepair.worker.service.ApplicationSubmissionService.PreparedApplication;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,18 +34,24 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class WorkerVerificationService {
 
+  private static final Set<EkycStatus> UNFINISHED =
+      EnumSet.of(EkycStatus.QUEUED, EkycStatus.RUNNING);
+
   private final UserRepository userRepository;
   private final WorkerProfileRepository profileRepository;
   private final WorkerVerificationEventRepository eventRepository;
   private final ApplicationSubmissionService submissionService;
   private final WorkerServiceAreas areas;
+  private final EkycChecks ekycChecks;
 
   public WorkerVerificationService(
       UserRepository userRepository,
       WorkerProfileRepository profileRepository,
       WorkerVerificationEventRepository eventRepository,
       ApplicationSubmissionService submissionService,
-      WorkerServiceAreas areas) {
+      WorkerServiceAreas areas,
+      EkycChecks ekycChecks) {
+    this.ekycChecks = ekycChecks;
     this.userRepository = userRepository;
     this.profileRepository = profileRepository;
     this.eventRepository = eventRepository;
@@ -55,7 +65,7 @@ public class WorkerVerificationService {
     WorkerProfile profile = profileRepository.findByUserId(userId).orElse(null);
     if (profile == null) {
       return new WorkerVerificationOverviewResponse(
-          VerificationStatus.UNVERIFIED, true, user.getFullName(), null, List.of());
+          VerificationStatus.UNVERIFIED, true, user.getFullName(), null, false, List.of());
     }
     WorkerVerificationApplication current = profile.getCurrentApplication();
     List<VerificationEventResponse> history =
@@ -67,6 +77,11 @@ public class WorkerVerificationService {
         profile.canSubmit(),
         user.getFullName(),
         current == null ? null : ApplicationResponse.from(current, false),
+        current != null
+            && ekycChecks
+                .find(current.getId())
+                .filter(c -> UNFINISHED.contains(c.status()))
+                .isPresent(),
         history);
   }
 

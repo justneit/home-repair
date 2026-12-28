@@ -1,6 +1,7 @@
 package com.homerepair.worker.dto;
 
 import com.homerepair.user.enums.AccountStatus;
+import com.homerepair.worker.ekyc.EkycCheckResponse;
 import com.homerepair.worker.enums.VerificationStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
@@ -10,6 +11,7 @@ import java.util.List;
 public record AdminApplicationDetailResponse(
     WorkerAccount worker,
     ApplicationResponse application,
+    @Schema(description = "Automated identity check; null if none was run") EkycCheckResponse ekyc,
     @Schema(description = "Whether this is the worker's current application") boolean current,
     @Schema(description = "Decisions that are allowed right now") List<String> allowedActions,
     @Schema(description = "All applications of this worker, newest first")

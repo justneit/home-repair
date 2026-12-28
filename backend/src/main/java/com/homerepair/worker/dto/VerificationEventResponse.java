@@ -26,7 +26,8 @@ public record VerificationEventResponse(
         event.getAction(),
         event.getFromStatus(),
         event.getToStatus(),
-        event.getReason(),
+        // Approval notes are internal; the other reasons are meant for the worker.
+        includeActor || event.getAction() != VerificationAction.APPROVED ? event.getReason() : null,
         event.getApplication() == null ? null : event.getApplication().getId(),
         includeActor ? PersonResponse.from(event.getActor()) : null,
         event.getCreatedAt());

@@ -78,6 +78,22 @@ app:
     # working directory (backend/ when using ./mvnw). Never inside Git or a web-served directory.
     root: ${APP_STORAGE_ROOT:storage}
     max-file-size: ${APP_STORAGE_MAX_FILE_SIZE:5MB}
+  ekyc:
+    # Automated identity check of worker applications (docs/worker-verification.md). Server-side
+    # only. auto = VNPT eKYC when its credentials are set, otherwise off (manual review only).
+    mode: ${APP_EKYC_MODE:auto}
+    vnpt:
+      base-url: ${VNPT_EKYC_BASE_URL:https://api.idg.vnpt.vn}
+      token-id: ${VNPT_EKYC_TOKEN_ID:}
+      token-key: ${VNPT_EKYC_TOKEN_KEY:}
+      # Expires 8 hours after it was issued in the VNPT dashboard.
+      access-token: ${VNPT_EKYC_ACCESS_TOKEN:}
+    # HMAC key for identity numbers, at least 32 characters. Required with VNPT; never change it.
+    id-hash-secret: ${EKYC_ID_HASH_SECRET:}
+    timeout: 30s
+    max-attempts: 3
+    # Applications checked per 24 hours (3 uploads and 4 checks each); more wait in the queue.
+    max-checks-per-day: ${APP_EKYC_MAX_CHECKS_PER_DAY:200}
   service-requests:
     # Photos follow app.storage.max-file-size; videos have their own limit (at most one per request).
     # Keep spring.servlet.multipart.max-file-size above this value.

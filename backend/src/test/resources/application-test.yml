@@ -23,6 +23,11 @@ app:
   admin-bootstrap:
     # Never pick up a developer's ADMIN_BOOTSTRAP_* values from .env during tests.
     enabled: false
+  ekyc:
+    # Tests never call VNPT, whatever .env contains; EkycIntegrationTest enables the mock.
+    mode: "off"
+    scheduler:
+      enabled: false
   vnpay:
     # Automated tests always use the local mock provider, never the real Sandbox.
     mode: mock

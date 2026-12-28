@@ -15,6 +15,10 @@ app:
   mail:
     # Dev only: without MAIL_HOST the verification code is printed to the backend log.
     log-codes: ${MAIL_LOG_CODES:true}
+  ekyc:
+    # Dev only: simulated, clearly labelled results without VNPT_EKYC_* credentials.
+    mock-when-unconfigured: true
+    mock-outcome: ${APP_EKYC_MOCK_OUTCOME:PASS}
   auth:
     cookie:
       # Browsers on http://localhost need a non-Secure cookie unless you serve over HTTPS.

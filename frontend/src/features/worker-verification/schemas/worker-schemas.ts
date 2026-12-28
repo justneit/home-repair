@@ -60,7 +60,11 @@ const fullName = z
   .max(100, 'Họ và tên tối đa 100 ký tự');
 
 /** Professional + identity fields, shared by registration and resubmission. */
-function applicationShape(filesRequired: boolean) {
+function applicationShape(
+  filesRequired: boolean,
+  facePhotoRequired: boolean,
+  portraitRequired: boolean,
+) {
   return {
     fullName,
     serviceCategoryIds: z
@@ -96,52 +100,59 @@ function applicationShape(filesRequired: boolean) {
     profilePhoto: imageField(filesRequired, 'Vui lòng tải lên ảnh đại diện'),
     idCardFront: imageField(filesRequired, 'Vui lòng tải lên ảnh CCCD mặt trước'),
     idCardBack: imageField(filesRequired, 'Vui lòng tải lên ảnh CCCD mặt sau'),
-    portrait: imageField(filesRequired, 'Vui lòng tải lên ảnh chân dung'),
+    portrait: imageField(portraitRequired, 'Vui lòng tải lên ảnh chân dung'),
+    facePhoto: imageField(facePhotoRequired, 'Vui lòng chụp ảnh khuôn mặt bằng camera'),
     certificates: certificatesField,
     identityDocumentConsent: z.boolean().refine((value) => value, 'Bạn cần đồng ý để tiếp tục'),
   };
 }
 
-export const workerRegistrationSchema = z
-  .object({
-    ...applicationShape(true),
-    email: z
-      .string()
-      .trim()
-      .min(1, 'Vui lòng nhập email')
-      .max(255, 'Email tối đa 255 ký tự')
-      .regex(EMAIL_PATTERN, 'Email không hợp lệ'),
-    phoneNumber: z
-      .string()
-      .trim()
-      .min(1, 'Vui lòng nhập số điện thoại')
-      .refine(isValidVietnamesePhone, 'Số điện thoại di động Việt Nam không hợp lệ'),
-    password: z
-      .string()
-      .min(8, 'Mật khẩu phải có ít nhất 8 ký tự')
-      .refine(
-        (value) => new TextEncoder().encode(value).length <= MAX_PASSWORD_BYTES,
-        'Mật khẩu quá dài (tối đa 72 byte)',
-      ),
-    confirmPassword: z.string().min(1, 'Vui lòng nhập lại mật khẩu'),
-  })
-  .refine((values) => values.password === values.confirmPassword, {
-    path: ['confirmPassword'],
-    message: 'Mật khẩu xác nhận không khớp',
-    when: (payload) =>
-      typeof payload.value === 'object' &&
-      payload.value !== null &&
-      'password' in payload.value &&
-      'confirmPassword' in payload.value,
-  });
+/** The face photo taken by camera replaces the portrait, so only one of them is required. */
+export const workerRegistrationSchema = (facePhotoRequired: boolean) =>
+  z
+    .object({
+      ...applicationShape(true, facePhotoRequired, !facePhotoRequired),
+      email: z
+        .string()
+        .trim()
+        .min(1, 'Vui lòng nhập email')
+        .max(255, 'Email tối đa 255 ký tự')
+        .regex(EMAIL_PATTERN, 'Email không hợp lệ'),
+      phoneNumber: z
+        .string()
+        .trim()
+        .min(1, 'Vui lòng nhập số điện thoại')
+        .refine(isValidVietnamesePhone, 'Số điện thoại di động Việt Nam không hợp lệ'),
+      password: z
+        .string()
+        .min(8, 'Mật khẩu phải có ít nhất 8 ký tự')
+        .refine(
+          (value) => new TextEncoder().encode(value).length <= MAX_PASSWORD_BYTES,
+          'Mật khẩu quá dài (tối đa 72 byte)',
+        ),
+      confirmPassword: z.string().min(1, 'Vui lòng nhập lại mật khẩu'),
+    })
+    .refine((values) => values.password === values.confirmPassword, {
+      path: ['confirmPassword'],
+      message: 'Mật khẩu xác nhận không khớp',
+      when: (payload) =>
+        typeof payload.value === 'object' &&
+        payload.value !== null &&
+        'password' in payload.value &&
+        'confirmPassword' in payload.value,
+    });
 
 /** Resubmission: files may be left empty to keep the previously submitted ones. */
-export function applicationSchema(filesRequired: boolean) {
-  return z.object(applicationShape(filesRequired));
+export function applicationSchema(
+  filesRequired: boolean,
+  facePhotoRequired: boolean,
+  portraitRequired: boolean,
+) {
+  return z.object(applicationShape(filesRequired, facePhotoRequired, portraitRequired));
 }
 
-export type WorkerRegistrationInput = z.input<typeof workerRegistrationSchema>;
-export type WorkerRegistrationValues = z.output<typeof workerRegistrationSchema>;
+export type WorkerRegistrationInput = z.input<ReturnType<typeof workerRegistrationSchema>>;
+export type WorkerRegistrationValues = z.output<ReturnType<typeof workerRegistrationSchema>>;
 export type ApplicationInput = z.input<ReturnType<typeof applicationSchema>>;
 export type ApplicationValues = z.output<ReturnType<typeof applicationSchema>>;
 
@@ -156,6 +167,7 @@ export const WIZARD_STEP_FIELDS = [
     'idCardFront',
     'idCardBack',
     'portrait',
+    'facePhoto',
     'certificates',
   ],
   ['identityDocumentConsent'],
@@ -163,6 +175,7 @@ export const WIZARD_STEP_FIELDS = [
 
 /** Vietnamese message for a field the backend rejected (its messages are English). */
 export function backendFieldMessage(field: string): string {
+  if (field === 'facePhoto') return 'Vui lòng chụp lại ảnh khuôn mặt bằng camera';
   if (/^(profilePhoto|idCardFront|idCardBack|portrait|certificates)/.test(field)) {
     return 'Tệp không hợp lệ: chỉ nhận ảnh JPG, PNG, WEBP (chứng chỉ có thể là PDF), tối đa 5 MB, ảnh không quá nhỏ.';
   }

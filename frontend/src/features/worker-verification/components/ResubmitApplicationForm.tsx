@@ -19,6 +19,7 @@ import {
   IdentityFields,
   ProfessionalFields,
 } from '@/features/worker-verification/components/ApplicationFields';
+import { useFacePhotoRequired } from '@/features/worker-verification/hooks/useFacePhotoRequired';
 import {
   applicationSchema,
   backendFieldMessage,
@@ -54,7 +55,18 @@ export function ResubmitApplicationForm({
     queryFn: serviceCategoriesApi.listActive,
     staleTime: 5 * 60_000,
   });
-  const schema = useMemo(() => applicationSchema(previous === null), [previous]);
+  const facePhotoRequired = useFacePhotoRequired();
+  const hasFacePhoto = previous?.documents.some((document) => document.type === 'FACE_PHOTO');
+  const hasPortrait = previous?.documents.some((document) => document.type === 'PORTRAIT');
+  const schema = useMemo(
+    () =>
+      applicationSchema(
+        previous === null,
+        facePhotoRequired && !hasFacePhoto,
+        !facePhotoRequired && !hasPortrait,
+      ),
+    [previous, facePhotoRequired, hasFacePhoto, hasPortrait],
+  );
 
   const methods = useForm<ApplicationInput, unknown, ApplicationValues>({
     resolver: zodResolver(schema),
@@ -73,6 +85,7 @@ export function ResubmitApplicationForm({
       idCardFront: null,
       idCardBack: null,
       portrait: null,
+      facePhoto: null,
       certificates: [],
       identityDocumentConsent: false,
     },
@@ -102,7 +115,8 @@ export function ResubmitApplicationForm({
           profilePhoto: values.profilePhoto,
           idCardFront: values.idCardFront,
           idCardBack: values.idCardBack,
-          portrait: values.portrait,
+          portrait: facePhotoRequired ? null : values.portrait,
+          facePhoto: values.facePhoto,
           certificates: values.certificates,
         },
       ),

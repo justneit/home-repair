@@ -6,6 +6,7 @@ import com.homerepair.config.OpenApiConfig;
 import com.homerepair.security.AuthenticatedUser;
 import com.homerepair.worker.dto.AdminApplicationDetailResponse;
 import com.homerepair.worker.dto.AdminApplicationSummaryResponse;
+import com.homerepair.worker.dto.ApproveRequest;
 import com.homerepair.worker.dto.ReviewDecisionRequest;
 import com.homerepair.worker.enums.VerificationStatus;
 import com.homerepair.worker.service.WorkerDocumentService;
@@ -67,15 +68,34 @@ public class AdminWorkerVerificationController {
   }
 
   @PostMapping("/{applicationId}/approve")
-  @Operation(summary = "Approve a PENDING application")
+  @Operation(
+      summary = "Approve a PENDING application",
+      description =
+          "If an automated identity check exists and did not pass (or has not finished), a reason"
+              + " of at least 5 characters is required. It is only visible to administrators.")
   @ApiResponse(responseCode = "200", description = "Approved")
   @ApiResponse(
       responseCode = "409",
       description = "VERIFICATION_STATUS_CONFLICT",
       content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
   public AdminApplicationDetailResponse approve(
+      @AuthenticationPrincipal AuthenticatedUser principal,
+      @PathVariable Long applicationId,
+      @Valid @RequestBody(required = false) ApproveRequest request) {
+    return reviewService.approve(
+        applicationId, principal.id(), request == null ? null : request.reason());
+  }
+
+  @PostMapping("/{applicationId}/ekyc/retry")
+  @Operation(summary = "Run a FAILED automated identity check of a PENDING application again")
+  @ApiResponse(responseCode = "200", description = "Queued")
+  @ApiResponse(
+      responseCode = "409",
+      description = "VERIFICATION_STATUS_CONFLICT",
+      content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+  public AdminApplicationDetailResponse retryEkyc(
       @AuthenticationPrincipal AuthenticatedUser principal, @PathVariable Long applicationId) {
-    return reviewService.approve(applicationId, principal.id());
+    return reviewService.retryEkyc(applicationId, principal.id());
   }
 
   @PostMapping("/{applicationId}/reject")

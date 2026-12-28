@@ -47,6 +47,7 @@ const detail: AdminApplicationDetail = {
     ],
     submittedAt: '2026-12-04T02:00:00Z',
   },
+  ekyc: null,
   current: true,
   allowedActions: ['APPROVE', 'REJECT'],
   applications: [{ id: 7, status: 'PENDING', submittedAt: '2026-12-04T02:00:00Z' }],
@@ -147,7 +148,57 @@ describe('admin worker verification', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận duyệt' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Trạng thái hồ sơ đã thay đổi');
-    expect(workerVerificationApi.approve).toHaveBeenCalledWith(7);
+    expect(workerVerificationApi.approve).toHaveBeenCalledWith(7, undefined);
+  });
+
+  it('shows a failed identity check and needs an internal reason to approve', async () => {
+    const checked: AdminApplicationDetail = {
+      ...detail,
+      ekyc: {
+        status: 'COMPLETED',
+        outcome: 'FAIL',
+        issues: ['FACE_MISMATCH'],
+        simulated: true,
+        idNumberLast4: '0001',
+        faceSimilarity: 21.3,
+        completedAt: '2026-12-04T02:01:00Z',
+      },
+    };
+    vi.mocked(workerVerificationApi.adminDetail).mockResolvedValue(checked);
+    vi.mocked(workerVerificationApi.approve).mockResolvedValue({ ...checked, allowedActions: [] });
+    renderApp('/admin/worker-verifications/7');
+
+    expect(await screen.findByText('Không đạt')).toBeInTheDocument();
+    expect(screen.getByText(/Khuôn mặt chụp trực tiếp không khớp/)).toBeInTheDocument();
+    expect(screen.getByText(/Kết quả giả lập/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Duyệt hồ sơ' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận duyệt' }));
+    expect(await screen.findByText('Vui lòng nhập lý do (ít nhất 5 ký tự)')).toBeInTheDocument();
+    expect(workerVerificationApi.approve).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText(/chỉ quản trị viên thấy/), {
+      target: { value: 'Đã gặp trực tiếp' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận duyệt' }));
+    await waitFor(() =>
+      expect(workerVerificationApi.approve).toHaveBeenCalledWith(7, 'Đã gặp trực tiếp'),
+    );
+  });
+
+  it('can run a check again that could not be completed', async () => {
+    const failed: AdminApplicationDetail = {
+      ...detail,
+      ekyc: { status: 'FAILED', issues: [], simulated: false },
+    };
+    vi.mocked(workerVerificationApi.adminDetail).mockResolvedValue(failed);
+    vi.mocked(workerVerificationApi.retryEkyc).mockResolvedValue({
+      ...failed,
+      ekyc: { status: 'QUEUED', issues: [], simulated: false },
+    });
+    renderApp('/admin/worker-verifications/7');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Chạy lại kiểm tra' }));
+    expect(await screen.findByText(/Đang chờ kiểm tra/)).toBeInTheDocument();
   });
 
   it('is only available to administrators', async () => {
