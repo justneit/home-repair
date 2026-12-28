@@ -14,6 +14,7 @@ import { STATUS_LABEL } from '@/features/service-requests/lib/labels';
 import type { ServiceRequestStatus } from '@/features/service-requests/types';
 
 const VARIANT = {
+  EXPIRED: { variant: 'muted', icon: AlertTriangle },
   OPEN: { variant: 'success', icon: CircleDot },
   ASSIGNED: { variant: 'info', icon: CalendarCheck },
   IN_PROGRESS: { variant: 'info', icon: Hammer },

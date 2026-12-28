@@ -12,6 +12,7 @@ export function useServiceRequest() {
   const query = useQuery({
     queryKey: serviceRequestKeys.detail(id),
     queryFn: () => serviceRequestsApi.get(id),
+    refetchInterval: (query) => (query.state.data?.status === 'OPEN' ? 60000 : false),
     enabled: Number.isSafeInteger(id) && id > 0,
   });
   const notFound =

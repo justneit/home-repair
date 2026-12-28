@@ -106,6 +106,13 @@ Corrections are compensating ledger entries against `PLATFORM_ADJUSTMENTS` (avai
 debt; increase or decrease). They need a reason of 10–500 characters, never make a balance negative
 and are written to `finance_audit_logs`. The admin can also freeze a wallet and refund a deposit.
 
+## Customer payment reminders
+
+Every 30 minutes the workflow job checks unpaid invoices with booking payment status `PENDING`.
+It sends one in-app notice per reached stage (24 and 72 hours after issue). At 72 hours,
+quote acceptance returns `CUSTOMER_PAYMENT_OVERDUE` until the customer clears all qualifying
+invoices. Active disputes and payments awaiting confirmation are excluded. Posting remains available.
+
 ## Ledger accounts
 
 | Account | Normal side | Meaning |

@@ -35,6 +35,8 @@ export const BOOKING_STEPS: { status: BookingStatus; label: string }[] = [
 
 export const BOOKING_ACTION_LABEL: Record<BookingAction, string> = {
   CREATED: 'Lịch hẹn được xác nhận',
+  CONTACT_REQUESTED: 'Đã gửi yêu cầu liên lạc tại điểm hẹn',
+  CHECKED_IN: 'Thợ báo đã đến, chờ mã xác nhận',
   DEPARTED: 'Thợ bắt đầu di chuyển',
   ARRIVED: 'Thợ đã đến nơi',
   WORK_STARTED: 'Bắt đầu sửa chữa',
@@ -45,6 +47,7 @@ export const BOOKING_ACTION_LABEL: Record<BookingAction, string> = {
   RESCHEDULE_PROPOSED: 'Đề xuất đổi lịch',
   RESCHEDULE_ACCEPTED: 'Đồng ý đổi lịch',
   RESCHEDULE_REJECTED: 'Từ chối đổi lịch',
+  RESCHEDULE_EXPIRED: 'Đề xuất đổi lịch đã hết hạn',
   RESCHEDULE_WITHDRAWN: 'Rút đề xuất đổi lịch',
   COMPLETION_SUBMITTED: 'Gửi kết quả sửa chữa',
   COMPLETION_CONFIRMED: 'Xác nhận hoàn thành',
@@ -69,6 +72,7 @@ export const ACTOR_LABEL: Record<ActorRole, string> = {
 };
 
 export const CLOSURE_REASON_LABEL: Record<ClosureReason, string> = {
+  INACTIVE: 'Tự đóng do quá lịch hẹn mà thợ chưa xuất phát',
   CUSTOMER_CANCELLED: 'Khách hàng hủy lịch',
   WORKER_CANCELLED: 'Thợ hủy lịch',
   CUSTOMER_NO_SHOW: 'Khách hàng vắng mặt',
@@ -96,6 +100,7 @@ export const ADJUSTMENT_STATUS_LABEL: Record<AdjustmentStatus, string> = {
 };
 
 export const RESCHEDULE_STATUS_LABEL: Record<RescheduleStatus, string> = {
+  EXPIRED: 'Đã hết hạn',
   PENDING: 'Chờ phản hồi',
   ACCEPTED: 'Đã đồng ý',
   REJECTED: 'Đã từ chối',
@@ -119,8 +124,8 @@ export const CUSTOMER_NEXT_STEP: Record<BookingStatus, string> = {
 
 /** The current situation in one sentence, for the worker. */
 export const WORKER_NEXT_STEP: Record<BookingStatus, string> = {
-  CONFIRMED: 'Khi xuất phát, bấm “Bắt đầu di chuyển” để khách hàng biết.',
-  ON_THE_WAY: 'Khi tới nơi, bấm “Đã đến nơi”.',
+  CONFIRMED: 'Bạn có thể bắt đầu di chuyển từ 2 giờ trước lịch hẹn.',
+  ON_THE_WAY: 'Khi đến nơi, bấm “Đã đến nơi” để yêu cầu mã xác nhận từ khách.',
   ARRIVED: 'Kiểm tra tình trạng. Đề xuất điều chỉnh giá nếu cần trước khi bắt đầu.',
   IN_PROGRESS: 'Khi xong việc, gửi kết quả sửa chữa để khách hàng xác nhận.',
   AWAITING_CONFIRMATION: 'Đang chờ khách hàng xác nhận kết quả.',

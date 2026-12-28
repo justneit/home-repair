@@ -5,6 +5,7 @@ import com.homerepair.chat.ChatBusinessEvents;
 import com.homerepair.common.exception.ApiException;
 import com.homerepair.common.exception.ErrorCode;
 import com.homerepair.customer.service.CustomerAccountAccess;
+import com.homerepair.finance.payment.CustomerPaymentPolicy;
 import com.homerepair.finance.wallet.FinanceEligibility;
 import com.homerepair.notification.BusinessNotifications;
 import com.homerepair.quotation.dto.QuotationResponses.CustomerView;
@@ -54,6 +55,7 @@ public class CustomerQuotationService {
   private final WorkerSchedule schedule;
   private final ApplicationEventPublisher events;
   private final FinanceEligibility finance;
+  private final CustomerPaymentPolicy payments;
   private final Clock clock;
 
   public CustomerQuotationService(
@@ -67,6 +69,7 @@ public class CustomerQuotationService {
       WorkerSchedule schedule,
       ApplicationEventPublisher events,
       FinanceEligibility finance,
+      CustomerPaymentPolicy payments,
       Clock clock) {
     this.chat = chat;
     this.notifications = notifications;
@@ -78,6 +81,7 @@ public class CustomerQuotationService {
     this.schedule = schedule;
     this.events = events;
     this.finance = finance;
+    this.payments = payments;
     this.clock = clock;
   }
 
@@ -108,7 +112,8 @@ public class CustomerQuotationService {
         requests
             .findByIdAndCustomerIdForUpdate(requestId, owner.getId())
             .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
-    request.requireOpenForQuotations();
+    request.requireLive(clock.instant());
+    payments.requireEligible(owner.getId());
     List<Quotation> active =
         quotations.findByRequestAndStatusForUpdate(requestId, QuotationStatus.SUBMITTED);
     Quotation chosen =
@@ -130,6 +135,7 @@ public class CustomerQuotationService {
     finance.require(profile.getId(), finance.estimateCommission(chosen.getLaborCost()));
 
     Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
+    if (expired(chosen, now)) throw new ApiException(ErrorCode.QUOTATION_EXPIRED);
     for (Quotation competing : active) {
       if (competing != chosen) {
         competing.close(QuotationClosedReason.ANOTHER_ACCEPTED, owner, now);
@@ -154,7 +160,7 @@ public class CustomerQuotationService {
         requests
             .findByIdAndCustomerIdForUpdate(requestId, owner.getId())
             .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
-    request.requireOpenForQuotations();
+    request.requireLive(clock.instant());
     Quotation quote =
         quotations.findByRequestAndStatusForUpdate(requestId, QuotationStatus.SUBMITTED).stream()
             .filter(item -> item.getId().equals(quotationId))
@@ -180,9 +186,20 @@ public class CustomerQuotationService {
         .orElseGet(() -> new ApiException(ErrorCode.NOT_FOUND));
   }
 
+  static boolean expired(Quotation quote, Instant now) {
+    return com.homerepair.booking.entity.Booking.instantOf(
+                quote.getAppointmentDate(), quote.getAppointmentTime())
+            .isBefore(now.plus(30, ChronoUnit.MINUTES))
+        || !now.isBefore(quote.getUpdatedAt().plus(48, ChronoUnit.HOURS));
+  }
+
   private CustomerView view(Quotation quotation, ServiceRequest request) {
     Worker worker = eligibility.of(quotation.getWorker());
-    Issue issue = quotation.isActive() ? worker.issueFor(request, false) : null;
+    Issue issue =
+        quotation.isActive()
+                && (request.due(clock.instant()) || expired(quotation, clock.instant()))
+            ? Issue.EXPIRED
+            : quotation.isActive() ? worker.issueFor(request, false) : null;
     if (issue == null
         && quotation.isActive()
         && schedule.conflicts(

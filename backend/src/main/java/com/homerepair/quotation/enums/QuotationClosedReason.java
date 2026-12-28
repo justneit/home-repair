@@ -3,6 +3,8 @@ package com.homerepair.quotation.enums;
 public enum QuotationClosedReason {
   /** The customer accepted another worker's quotation. */
   ANOTHER_ACCEPTED,
+  EXPIRED,
+  REQUEST_EXPIRED,
   /** The customer declined this quotation without choosing another worker. */
   CUSTOMER_REJECTED,
   /** The customer cancelled the request. */

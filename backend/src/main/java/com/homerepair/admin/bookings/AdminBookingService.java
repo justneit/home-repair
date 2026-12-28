@@ -168,7 +168,10 @@ public class AdminBookingService {
       String outcome,
       Instant createdAt) {}
 
+  public record InspectionStats(long inspected, long increases, long stopped) {}
+
   public record BookingDetail(
+      InspectionStats inspectionStats,
       BookingRow booking,
       String wardName,
       String streetAddress,
@@ -258,6 +261,7 @@ public class AdminBookingService {
             "AWAITING_PAYMENT",
             "COMPLETED",
             "WORKER_CANCELLED",
+            "EXPIRED",
             "CANCELLED",
             "TERMINATED",
             "DISPUTED"));
@@ -401,7 +405,9 @@ public class AdminBookingService {
 
   private static final String BOOKING_FILTERS =
       """
-      WHERE (:status IS NULL OR b.status = :status)
+      WHERE (:status IS NULL OR b.status = :status
+          OR (:status='OVERDUE_CONFIRMATION' AND b.status='AWAITING_CONFIRMATION'
+            AND b.completion_submitted_at <= UTC_TIMESTAMP(6) - INTERVAL 48 HOUR))
         AND (:payment IS NULL OR b.payment_status = :payment)
         AND (:category IS NULL OR r.service_category_id = :category)
         AND (:province IS NULL OR b.province_code = :province)
@@ -432,6 +438,7 @@ public class AdminBookingService {
             "ARRIVED",
             "IN_PROGRESS",
             "AWAITING_CONFIRMATION",
+            "OVERDUE_CONFIRMATION",
             "AWAITING_PAYMENT",
             "COMPLETED",
             "CANCELLED",
@@ -628,7 +635,19 @@ public class AdminBookingService {
                     rs.getString(5),
                     DatabaseUtc.read(rs, "created_at")))
             .list();
+    var stats =
+        db.sql(
+                """
+                SELECT COUNT(*), COALESCE(SUM(EXISTS(SELECT 1 FROM booking_adjustments a WHERE a.booking_id=b.id AND a.total>a.previous_total)),0),
+                  COALESCE(SUM(b.status IN ('CANCELLED','TERMINATED')),0)
+                FROM bookings b JOIN worker_profiles w ON w.id=b.worker_profile_id
+                WHERE w.user_id=? AND b.arrived_at IS NOT NULL
+                """)
+            .param(row.workerUserId())
+            .query((rs, n) -> new InspectionStats(rs.getLong(1), rs.getLong(2), rs.getLong(3)))
+            .single();
     return new BookingDetail(
+        stats,
         row,
         (String) fields[0],
         (String) fields[1],

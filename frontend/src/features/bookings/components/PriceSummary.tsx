@@ -41,7 +41,7 @@ export function PriceSummary({
           <dd className="text-lg font-bold tabular-nums">{formatMoney(price.total)}</dd>
         </div>
         {price.inspectionFee !== null && price.inspectionFee > 0 && (
-          <Line label="Phí kiểm tra nếu không sửa">{formatMoney(price.inspectionFee)}</Line>
+          <Line label="Phí nếu khách dừng sau kiểm tra">{formatMoney(price.inspectionFee)}</Line>
         )}
         {changed && <Line label="Báo giá ban đầu">{formatMoney(quotation.total)}</Line>}
       </dl>

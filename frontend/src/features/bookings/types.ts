@@ -15,6 +15,8 @@ export type BookingStatus =
 
 export type BookingAction =
   | 'CREATED'
+  | 'CONTACT_REQUESTED'
+  | 'CHECKED_IN'
   | 'DEPARTED'
   | 'ARRIVED'
   | 'WORK_STARTED'
@@ -26,6 +28,7 @@ export type BookingAction =
   | 'RESCHEDULE_ACCEPTED'
   | 'RESCHEDULE_REJECTED'
   | 'RESCHEDULE_WITHDRAWN'
+  | 'RESCHEDULE_EXPIRED'
   | 'COMPLETION_SUBMITTED'
   | 'COMPLETION_CONFIRMED'
   | 'ISSUE_REPORTED'
@@ -42,6 +45,7 @@ export type BookingAction =
 
 /** What the current user may do now; computed by the server. */
 export type BookingOperation =
+  | 'REQUEST_CONTACT'
   | 'DEPART'
   | 'ARRIVE'
   | 'START_WORK'
@@ -63,6 +67,7 @@ export type BookingOperation =
 
 export type ActorRole = 'CUSTOMER' | 'WORKER' | 'SYSTEM' | 'ADMIN';
 export type ClosureReason =
+  | 'INACTIVE'
   | 'CUSTOMER_CANCELLED'
   | 'WORKER_CANCELLED'
   | 'CUSTOMER_NO_SHOW'
@@ -74,7 +79,8 @@ export type ClosureReason =
   | 'ADMIN_CANCELLED';
 export type PaymentStatus = 'NOT_DUE' | 'PENDING' | 'NOT_REQUIRED' | 'PAID';
 export type AdjustmentStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN' | 'CANCELLED';
-export type RescheduleStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'WITHDRAWN' | 'CANCELLED';
+export type RescheduleStatus =
+  'EXPIRED' | 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'WITHDRAWN' | 'CANCELLED';
 export type ReportStatus = 'SUBMITTED' | 'CONFIRMED' | 'ISSUE_REPORTED' | 'CLOSED';
 export type PhotoPhase = 'BEFORE' | 'AFTER';
 export type BookingScope = 'UPCOMING' | 'ACTIVE' | 'HISTORY' | 'ALL';
@@ -133,6 +139,7 @@ export interface BookingSettlement {
 }
 
 export interface BookingAdjustment {
+  hasEvidence?: boolean;
   id: number;
   proposalNumber: number;
   status: AdjustmentStatus;
@@ -212,6 +219,7 @@ export interface BookingClosure {
 }
 
 interface BookingCommon {
+  codeExpiresAt?: string | null;
   id: number;
   status: BookingStatus;
   appointment: BookingAppointment;
@@ -230,6 +238,7 @@ interface BookingCommon {
 }
 
 export interface CustomerBooking extends BookingCommon {
+  arrivalCode?: string | null;
   destination?: Coordinates | null;
   requestId: number;
   worker: { profile: QuotationWorker; phoneNumber: string };
@@ -290,6 +299,7 @@ export interface WorkerBookingListParams {
 }
 
 export interface AdjustmentPayload {
+  evidence?: File;
   laborCost: number;
   materialCost: number;
   reason: string;

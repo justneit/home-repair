@@ -34,6 +34,38 @@ class ServiceRequestIntegrationTest extends AbstractIntegrationTest {
       """;
 
   @Autowired private UserService users;
+  @Autowired private com.homerepair.booking.service.WorkflowExpiry expiry;
+
+  @Test
+  void duplicateDraftsLinkToExistingRequestButDifferentRepairsAreAllowed() throws Exception {
+    String token = customer("owner@example.com", "0902345678");
+    int addressId = address(token);
+    long category = category("Sửa chữa đường nước");
+    String data = form(UUID.randomUUID().toString(), category, addressId, "\"ASAP\"", "");
+    int id = json(submit(HttpMethod.POST, REQUESTS, token, data), "$.id");
+    String copy =
+        form(UUID.randomUUID().toString(), category, addressId, "\"FLEXIBLE\"", "")
+            .replace("Vòi nước", "VÒI   NƯỚC");
+    var duplicate = submit(HttpMethod.POST, REQUESTS, token, copy);
+    assertThat(duplicate).hasStatus(HttpStatus.CONFLICT);
+    assertThat(duplicate)
+        .bodyJson()
+        .extractingPath("$.fieldErrors.existingRequestId")
+        .isEqualTo(Integer.toString(id));
+    assertThat(submit(HttpMethod.POST, REQUESTS, token, copy.replace("bồn rửa chén", "phòng tắm")))
+        .hasStatus(HttpStatus.CREATED);
+    jdbc.update(
+        "UPDATE service_requests SET updated_at=UTC_TIMESTAMP()-INTERVAL 25 HOUR WHERE id=?", id);
+    expiry.run();
+    expiry.run();
+    var expired = request(HttpMethod.GET, REQUESTS + "/" + id, token, null);
+    assertThat(expired).bodyJson().extractingPath("$.status").isEqualTo("EXPIRED");
+    assertThat(expired).bodyJson().extractingPath("$.reopenable").isEqualTo(true);
+    assertThat(request(HttpMethod.POST, REQUESTS + "/" + id + "/reopen", token, null))
+        .bodyJson()
+        .extractingPath("$.status")
+        .isEqualTo("OPEN");
+  }
 
   @Test
   void publishesOnceWithSnapshotsAndPrivateAttachments() throws Exception {

@@ -1,6 +1,9 @@
 package com.homerepair.worker.service;
 
 import com.homerepair.audit.AdminAudit;
+import com.homerepair.booking.enums.BookingStatus;
+import com.homerepair.booking.enums.PaymentStatus;
+import com.homerepair.booking.repository.BookingRepository;
 import com.homerepair.common.exception.ApiException;
 import com.homerepair.common.exception.ErrorCode;
 import com.homerepair.common.response.PageResponse;
@@ -42,6 +45,7 @@ public class WorkerVerificationReviewService {
 
   public static final int MAX_PAGE_SIZE = 100;
 
+  private final BookingRepository bookings;
   private final BusinessNotifications notifications;
   private final WorkerVerificationApplicationRepository applicationRepository;
   private final WorkerProfileRepository profileRepository;
@@ -65,7 +69,9 @@ public class WorkerVerificationReviewService {
       AdminAudit audit,
       WorkerServiceAreas areas,
       EkycChecks ekycChecks,
-      EkycService ekyc) {
+      EkycService ekyc,
+      BookingRepository bookings) {
+    this.bookings = bookings;
     this.ekycChecks = ekycChecks;
     this.ekyc = ekyc;
     this.areas = areas;
@@ -216,6 +222,17 @@ public class WorkerVerificationReviewService {
         profile.rejected();
       }
       case REVOKED -> {
+        if (bookings.existsByWorkerIdAndStatusIn(
+                profileId,
+                List.of(
+                    BookingStatus.CONFIRMED,
+                    BookingStatus.ON_THE_WAY,
+                    BookingStatus.ARRIVED,
+                    BookingStatus.IN_PROGRESS,
+                    BookingStatus.AWAITING_CONFIRMATION,
+                    BookingStatus.DISPUTED))
+            || bookings.existsByWorkerIdAndPaymentStatus(profileId, PaymentStatus.PENDING))
+          throw new ApiException(ErrorCode.WORKER_HAS_OPEN_BOOKINGS);
         application.revoke(admin, now, reason);
         profile.revoked();
       }

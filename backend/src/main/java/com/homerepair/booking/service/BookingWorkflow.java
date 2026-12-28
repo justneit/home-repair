@@ -85,6 +85,7 @@ class BookingWorkflow {
     var previousStatus = booking.getStatus();
     int previousPrice = booking.getPriceVersion();
     int previousEvents = booking.getEvents().size();
+    booking.expirePendingReschedule(now);
     change.accept(booking, now);
     sync(booking, actor, now);
     bookings.flush(); // assigns ids to new history entries
@@ -95,7 +96,11 @@ class BookingWorkflow {
       notifications.serviceCompleted(booking, actor.user() == null ? 0 : actor.user().getId(), now);
     } else if (booking.getEvents().size() > previousEvents) {
       // One action may also append entries for proposal housekeeping.
-      notifications.bookingEvent(booking, booking.getEvents().getLast());
+      for (var event : booking.getEvents().subList(previousEvents, booking.getEvents().size())) {
+        if (event == booking.getEvents().getLast()
+            || event.getAction() == com.homerepair.booking.enums.BookingAction.RESCHEDULE_EXPIRED)
+          notifications.bookingEvent(booking, event);
+      }
     }
     chat.bookingChanged(booking.getCustomer().getId(), booking.getWorker().getUser().getId());
     return booking;
@@ -112,8 +117,8 @@ class BookingWorkflow {
   /** Rejects appointments in the past, too far ahead, or overlapping the worker's schedule. */
   void validateAppointment(Booking booking, LocalDate date, LocalTime time) {
     LocalDateTime local = LocalDateTime.now(clock.withZone(Booking.VIETNAM));
-    if (!LocalDateTime.of(date, time).isAfter(local)) {
-      throw invalid("Thời gian mới phải sau thời điểm hiện tại.");
+    if (LocalDateTime.of(date, time).isBefore(local.plusMinutes(30))) {
+      throw invalid("Vui lòng đặt lịch trước ít nhất 30 phút.");
     }
     if (date.isAfter(local.toLocalDate().plusDays(MAX_APPOINTMENT_DAYS))) {
       throw invalid("Chỉ có thể hẹn trong vòng " + MAX_APPOINTMENT_DAYS + " ngày tới.");

@@ -2,8 +2,7 @@
 
 Customers publish repair requests for free. This document covers creating, viewing, editing and
 cancelling requests. Job discovery, quotations and accepting a worker are described in
-[quotations.md](quotations.md). Bookings, chat, payments, commission collection and reviews are not
-implemented.
+[quotations.md](quotations.md). Accepted quotations create [bookings](bookings.md).
 
 ## Frontend routes
 
@@ -27,6 +26,21 @@ implemented.
 - **Duplicates**: each draft has a random `clientRequestId`; the submit button has a synchronous
   guard and the API is idempotent per `clientRequestId`.
 
+## Duplicate submissions and expiry
+
+A retry with the same `clientRequestId` returns the original request. Create, edit and reopen
+also check the customer's other live `OPEN`, `ASSIGNED` and `IN_PROGRESS` requests under a customer lock.
+Matching category, province, ward, street address, title and description return HTTP 409
+`SERVICE_REQUEST_DUPLICATE` with `fieldErrors.existingRequestId`. Text comparison normalizes Unicode,
+case, whitespace and trailing periods, question marks and exclamation marks. Budget and schedule
+changes alone do not distinguish two jobs.
+
+Open request details include `expiresAt`. ASAP expires after 24 hours and FLEXIBLE after 7 days
+from the latest publication, edit or reopening. TODAY ends at the next local midnight and SPECIFIC
+at the requested time in Vietnam. Each minute the scheduler marks overdue open requests
+`EXPIRED`, closes pending quotes and notifies the customer. The customer can reopen the same
+request with a new time or a flexible schedule. Previous quotes remain closed.
+
 ## API
 
 All paths are relative to `/api/v1/customer/service-requests` and require a CUSTOMER bearer
@@ -40,7 +54,7 @@ other customers' requests return `404`.
 | `GET /{id}` | — | `200` detail including `attachments` and `events` |
 | `PUT /{id}` | multipart: JSON part `data` + optional new `attachments` | `200` detail; `409 SERVICE_REQUEST_STATUS_CONFLICT` if not OPEN, `409 SERVICE_REQUEST_HAS_ACTIVE_QUOTATIONS` while quotations are active |
 | `POST /{id}/cancel` | `{"reason": "…"}` (5–500 chars) | `200` detail, active quotations are closed; `409` unless `OPEN` or `WORKER_CANCELLED` (booked requests are cancelled through the booking) |
-| `POST /{id}/reopen` | — | `200` detail; `WORKER_CANCELLED → OPEN` (`reopenable` in the detail); `409` otherwise |
+| `POST /{id}/reopen` | optional `{preferredAt}` (Vietnam local datetime), otherwise flexible | `200` detail; `WORKER_CANCELLED | EXPIRED → OPEN` (`reopenable` in the detail); `409` otherwise |
 | `GET /{id}/attachments/{attachmentId}` | — | file bytes, `no-store`, `nosniff`, sandbox CSP |
 
 `data`:
@@ -102,15 +116,14 @@ Requests are never deleted; cancellation keeps the record, the reason and the hi
 
 ## Status model and extension points
 
-`ServiceRequestStatus` holds statuses and allowed transitions: `OPEN → ASSIGNED | CANCELLED`;
+`ServiceRequestStatus` holds statuses and allowed transitions: `OPEN → ASSIGNED | CANCELLED | EXPIRED`;
 `ASSIGNED → IN_PROGRESS | CANCELLED | WORKER_CANCELLED`; `IN_PROGRESS → AWAITING_PAYMENT |
 CANCELLED | WORKER_CANCELLED | TERMINATED | DISPUTED`; `AWAITING_PAYMENT → COMPLETED`;
-`WORKER_CANCELLED → OPEN | CANCELLED`. After acceptance the request mirrors its booking
-(`ServiceRequest.syncWithBooking`, see [bookings](bookings.md)); `reopen` returns a request the
-worker cancelled to `OPEN`. `ServiceRequest` changes status only through its domain methods (`cancel`,
+`WORKER_CANCELLED → OPEN | CANCELLED`, `EXPIRED → OPEN`. After acceptance the request mirrors its booking
+(`ServiceRequest.syncWithBooking`, see [bookings](bookings.md)); `reopen` returns an expired or worker-cancelled request to `OPEN`. `ServiceRequest` changes status only through its domain methods (`cancel`,
 `assignWorker`), which validate the transition and record a history event. The detail response's
 `editable` is false while quotations are active; `cancellable` is true while the request is `OPEN`
-or `WORKER_CANCELLED`; `reopenable` is true for `WORKER_CANCELLED`.
+or `WORKER_CANCELLED`; `reopenable` is true for `WORKER_CANCELLED` or `EXPIRED`.
 Cancelling publishes `ServiceRequestCancelled` synchronously so the quotation module closes active
 quotations in the same transaction. Later modules (bookings, execution, completion):
 

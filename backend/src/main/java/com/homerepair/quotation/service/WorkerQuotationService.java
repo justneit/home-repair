@@ -115,7 +115,7 @@ public class WorkerQuotationService {
     if (!worker.available()) {
       throw new ApiException(ErrorCode.WORKER_UNAVAILABLE);
     }
-    request.requireOpenForQuotations();
+    request.requireLive(now());
     if (quotations.findActive(requestId, worker.profileId()).isPresent()) {
       throw new ApiException(ErrorCode.QUOTATION_ALREADY_SUBMITTED);
     }
@@ -143,7 +143,7 @@ public class WorkerQuotationService {
   public WorkerDetail update(AuthenticatedUser principal, Long id, QuotationForm form) {
     Worker worker = eligibility.signedIn(principal);
     Quotation quotation = lockOwn(worker, id);
-    quotation.getRequest().requireOpenForQuotations();
+    quotation.getRequest().requireLive(now());
     if (!quotation.isActive()) {
       throw new ApiException(ErrorCode.QUOTATION_STATUS_CONFLICT);
     }
@@ -190,8 +190,8 @@ public class WorkerQuotationService {
     LocalDateTime local = LocalDateTime.now(clock.withZone(ServiceRequestService.VIETNAM));
     var time = form.appointmentTime().truncatedTo(ChronoUnit.MINUTES);
     var appointment = LocalDateTime.of(form.appointmentDate(), time);
-    if (!appointment.isAfter(local)) {
-      errors.put("appointmentDate", "Thời gian hẹn phải sau thời điểm hiện tại.");
+    if (appointment.isBefore(local.plusMinutes(30))) {
+      errors.put("appointmentDate", "Vui lòng đặt lịch trước ít nhất 30 phút.");
     } else if (form.appointmentDate().isAfter(local.toLocalDate().plusDays(MAX_APPOINTMENT_DAYS))) {
       errors.put(
           "appointmentDate", "Chỉ có thể hẹn trong vòng " + MAX_APPOINTMENT_DAYS + " ngày tới.");
@@ -203,7 +203,7 @@ public class WorkerQuotationService {
             time,
             form.estimatedDurationMinutes(),
             null)) {
-      errors.put("appointmentDate", "Bạn đã có lịch hẹn khác trùng với thời gian này.");
+      errors.put("appointmentDate", "Bạn đã có lịch hẹn khác trùng hoặc cách ca này dưới 15 phút.");
     }
     if (form.estimatedDurationMinutes() % 15 != 0) {
       errors.put("estimatedDurationMinutes", "Thời gian thực hiện tính theo bước 15 phút.");

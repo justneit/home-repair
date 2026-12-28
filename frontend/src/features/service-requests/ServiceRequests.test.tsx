@@ -144,7 +144,9 @@ describe('service requests', () => {
     await fillNeeds();
     fireEvent.click(screen.getByRole('button', { name: /Tiếp tục/ }));
     const prompt = within(await screen.findByRole('region', { name: /Đăng nhập để tiếp tục/ }));
-    expect(loadDraft()).toMatchObject({ step: 1, values: { categoryId: '2' } });
+    await waitFor(() =>
+      expect(loadDraft()).toMatchObject({ step: 1, values: { categoryId: '2' } }),
+    );
 
     vi.mocked(authApi.login).mockResolvedValue(makeAuthResponse('CUSTOMER'));
     expect(prompt.getByRole('link', { name: 'Tạo tài khoản' })).toHaveAttribute(
@@ -199,6 +201,24 @@ describe('service requests', () => {
     expect(payload.clientRequestId).toMatch(/^[0-9a-f-]{36}$/u);
     expect(files).toEqual([]);
     expect(loadDraft()).toBeNull();
+  });
+
+  it('keeps the draft and links to an active duplicate', async () => {
+    signedIn();
+    renderApp('/customer/requests/new?category=2');
+    await fillNeeds();
+    fireEvent.click(screen.getByRole('button', { name: /Tiếp tục/ }));
+    expect(await screen.findByRole('radio', { name: /10 Phan Đình Phùng/ })).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: /Tiếp tục/ }));
+    vi.mocked(serviceRequestsApi.create).mockRejectedValue(
+      apiError(409, 'SERVICE_REQUEST_DUPLICATE', { existingRequestId: '42' }),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Đăng yêu cầu' }));
+    expect(await screen.findByRole('link', { name: /Xem yêu cầu đã đăng/ })).toHaveAttribute(
+      'href',
+      '/customer/requests/42',
+    );
+    expect(loadDraft()).not.toBeNull();
   });
 
   it('returns to the step of a field the server rejected', async () => {
@@ -268,7 +288,7 @@ describe('service requests', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tìm kiếm' }));
     await waitFor(() =>
       expect(serviceRequestsApi.list).toHaveBeenLastCalledWith({
-        status: ['COMPLETED', 'CANCELLED', 'TERMINATED'],
+        status: ['COMPLETED', 'CANCELLED', 'TERMINATED', 'EXPIRED'],
         q: 'vòi',
         page: 0,
         size: 10,

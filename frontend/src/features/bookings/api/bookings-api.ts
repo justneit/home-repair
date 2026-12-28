@@ -32,6 +32,15 @@ async function post<T>(url: string, body?: unknown) {
 
 /** Customer side: the bookings of the customer's own requests. */
 export const customerBookingsApi = {
+  requestContact: (id: number) =>
+    post<CustomerBooking>(`${CUSTOMER}/bookings/${id}/request-contact`),
+  async evidence(id: number, adjustmentId: number) {
+    return (
+      await apiClient.get<Blob>(`${CUSTOMER}/bookings/${id}/adjustments/${adjustmentId}/evidence`, {
+        responseType: 'blob',
+      })
+    ).data;
+  },
   async listForRequest(requestId: number) {
     return (
       await apiClient.get<CustomerBooking[]>(`${CUSTOMER}/service-requests/${requestId}/bookings`)
@@ -76,6 +85,7 @@ export const customerBookingsApi = {
 
 /** Worker side: the assigned worker's schedule and service execution. */
 export const workerBookingsApi = {
+  requestContact: (id: number) => post<WorkerBooking>(`${WORKER}/${id}/request-contact`),
   async list({ status, q, ...rest }: WorkerBookingListParams) {
     return (
       await apiClient.get<Page<WorkerBookingSummary>>(WORKER, {
@@ -91,10 +101,21 @@ export const workerBookingsApi = {
     return (await apiClient.get<WorkerBooking>(`${WORKER}/${id}`)).data;
   },
   depart: (id: number) => post<WorkerBooking>(`${WORKER}/${id}/depart`),
-  arrive: (id: number) => post<WorkerBooking>(`${WORKER}/${id}/arrive`),
+  arrive: (id: number, code?: string) =>
+    post<WorkerBooking>(`${WORKER}/${id}/arrive`, code ? { code } : undefined),
   start: (id: number) => post<WorkerBooking>(`${WORKER}/${id}/start`),
-  proposeAdjustment: (id: number, body: AdjustmentPayload) =>
-    post<WorkerBooking>(`${WORKER}/${id}/adjustments`, body),
+  async proposeAdjustment(id: number, { evidence, ...data }: AdjustmentPayload) {
+    const url = `${WORKER}/${id}/adjustments`;
+    if (!evidence) return post<WorkerBooking>(url, data);
+    const body = new FormData();
+    body.append('data', new Blob([JSON.stringify(data)], { type: 'application/json' }));
+    body.append('evidence', evidence);
+    return (
+      await apiClient.post<WorkerBooking>(url, body, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+    ).data;
+  },
   withdrawAdjustment: (id: number, adjustmentId: number) =>
     post<WorkerBooking>(`${WORKER}/${id}/adjustments/${adjustmentId}/withdraw`),
   proposeReschedule: (id: number, body: ReschedulePayload) =>

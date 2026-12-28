@@ -96,12 +96,12 @@ function PhotoGrid({
 }
 
 /** Loaded with the bearer token; the photos have no public URL. */
-function PrivatePhoto({
+export function PrivatePhoto({
   photo,
   source,
   alt,
 }: {
-  photo: CompletionPhoto;
+  photo: Pick<CompletionPhoto, 'id'>;
   source: PhotoSource;
   alt: string;
 }) {
@@ -122,7 +122,7 @@ function PrivatePhoto({
       {query.isError && (
         <AlertCircle className="size-5 text-destructive" aria-label="Không tải được ảnh" />
       )}
-      {query.data && <BlobImage blob={query.data} alt={alt} className="size-full object-cover" />}
+      {query.data && <BlobImage blob={query.data} alt={alt} className="size-full object-contain" />}
     </div>
   );
 }

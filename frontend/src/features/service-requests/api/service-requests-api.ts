@@ -51,8 +51,9 @@ export const serviceRequestsApi = {
   async cancel(id: number, reason: string) {
     return (await apiClient.post<ServiceRequestDetail>(`${BASE}/${id}/cancel`, { reason })).data;
   },
-  async reopen(id: number) {
-    return (await apiClient.post<ServiceRequestDetail>(`${BASE}/${id}/reopen`)).data;
+  async reopen(id: number, preferredAt?: string) {
+    return (await apiClient.post<ServiceRequestDetail>(`${BASE}/${id}/reopen`, { preferredAt }))
+      .data;
   },
   async attachment(id: number, attachmentId: number) {
     return (

@@ -24,9 +24,11 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -226,12 +228,16 @@ public class ServiceRequest {
    * quotation stay in the quotation and booking history; the caller closes the accepted quotation
    * in the same transaction.
    */
-  public void reopen(User actor, Instant now) {
+  public void reopen(User actor, Instant now, java.time.LocalDateTime preferredAt) {
     ServiceRequestStatus from = status;
-    if (from != ServiceRequestStatus.WORKER_CANCELLED) {
+    if (from != ServiceRequestStatus.WORKER_CANCELLED && from != ServiceRequestStatus.EXPIRED) {
       throw new ApiException(ErrorCode.SERVICE_REQUEST_STATUS_CONFLICT);
     }
     transitionTo(ServiceRequestStatus.OPEN);
+    scheduleType = preferredAt == null ? ScheduleType.FLEXIBLE : ScheduleType.SPECIFIC;
+    preferredDate = preferredAt == null ? null : preferredAt.toLocalDate();
+    preferredTime =
+        preferredAt == null ? null : preferredAt.toLocalTime().withSecond(0).withNano(0);
     assignedWorker = null;
     acceptedQuotationId = null;
     assignedAt = null;
@@ -264,6 +270,35 @@ public class ServiceRequest {
 
   public boolean isEditable() {
     return status.isEditableByCustomer() && activeQuotationCount == 0;
+  }
+
+  public Instant deadline() {
+    ZoneId vietnam = ZoneId.of("Asia/Ho_Chi_Minh");
+    return switch (scheduleType) {
+      case ASAP -> updatedAt.plus(Duration.ofHours(24));
+      case TODAY -> preferredDate.plusDays(1).atStartOfDay(vietnam).toInstant();
+      case SPECIFIC -> preferredDate.atTime(preferredTime).atZone(vietnam).toInstant();
+      case FLEXIBLE -> updatedAt.plus(Duration.ofDays(7));
+    };
+  }
+
+  public boolean due(Instant now) {
+    return status == ServiceRequestStatus.OPEN && !now.isBefore(deadline());
+  }
+
+  public void requireLive(Instant now) {
+    if (status == ServiceRequestStatus.EXPIRED || due(now))
+      throw new ApiException(ErrorCode.SERVICE_REQUEST_EXPIRED);
+    requireOpenForQuotations();
+  }
+
+  public void expire(Instant now) {
+    if (!due(now)) throw new ApiException(ErrorCode.SERVICE_REQUEST_STATUS_CONFLICT);
+    transitionTo(ServiceRequestStatus.EXPIRED);
+    activeQuotationCount = 0;
+    updatedAt = now;
+    record(
+        ServiceRequestAction.EXPIRED, ServiceRequestStatus.OPEN, "Hết thời hạn tìm thợ", null, now);
   }
 
   public void requireOpenForQuotations() {

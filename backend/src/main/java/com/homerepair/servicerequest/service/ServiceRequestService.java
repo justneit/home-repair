@@ -20,6 +20,7 @@ import com.homerepair.servicerequest.enums.ServiceRequestStatus;
 import com.homerepair.servicerequest.event.ServiceRequestCancelled;
 import com.homerepair.servicerequest.event.ServiceRequestReopened;
 import com.homerepair.servicerequest.repository.ServiceRequestRepository;
+import java.text.Normalizer;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -30,6 +31,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import org.springframework.context.ApplicationEventPublisher;
@@ -108,6 +110,7 @@ public class ServiceRequestService {
         requests.search(
             owner.getId(),
             any,
+            !any && statuses.contains(ServiceRequestStatus.AWAITING_PAYMENT),
             any ? List.of(ServiceRequestStatus.OPEN) : statuses,
             likePattern(query),
             pageable);
@@ -153,6 +156,14 @@ public class ServiceRequestService {
     }
 
     Instant now = now();
+    checkDuplicate(
+        owner.getId(),
+        null,
+        content.category().getId(),
+        address,
+        content.title(),
+        content.description(),
+        now);
     var request = ServiceRequest.publish(owner, clientRequestId, content, address, now);
     attachments.store(request, uploads, now);
     requests.saveAndFlush(request);
@@ -185,6 +196,15 @@ public class ServiceRequestService {
     }
 
     Instant now = now();
+    request.requireLive(now);
+    checkDuplicate(
+        owner.getId(),
+        id,
+        content.category().getId(),
+        address == null ? request.getAddress() : address,
+        content.title(),
+        content.description(),
+        now);
     removed.forEach(attachment -> attachments.delete(request, attachment));
     attachments.store(request, uploads, now);
     request.edit(content, address, owner, now);
@@ -212,7 +232,7 @@ public class ServiceRequestService {
    * quotation is closed and new quotations can be received.
    */
   @Transactional
-  public Detail reopen(AuthenticatedUser principal, Long id) {
+  public Detail reopen(AuthenticatedUser principal, Long id, LocalDateTime preferredAt) {
     var owner = accounts.lock(principal);
     var request =
         requests
@@ -220,9 +240,28 @@ public class ServiceRequestService {
             .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
     Long previousQuotationId = request.getAcceptedQuotationId();
     Instant now = now();
-    request.reopen(owner, now);
+    var local = LocalDateTime.now(clock.withZone(VIETNAM));
+    if (preferredAt != null
+        && (preferredAt.isBefore(local.plusMinutes(30))
+            || preferredAt.toLocalDate().isAfter(local.toLocalDate().plusDays(MAX_SCHEDULE_DAYS))))
+      throw new ApiException(
+          ErrorCode.VALIDATION_ERROR,
+          Map.of(
+              "preferredAt",
+              "Vui lòng chọn giờ hẹn trước ít nhất 30 phút và trong vòng "
+                  + MAX_SCHEDULE_DAYS
+                  + " ngày tới."));
+    checkDuplicate(
+        owner.getId(),
+        id,
+        request.getCategory().getId(),
+        request.getAddress(),
+        request.getTitle(),
+        request.getDescription(),
+        now);
+    request.reopen(owner, now, preferredAt);
     events.publishEvent(new ServiceRequestReopened(request, previousQuotationId, owner, now));
-    notifications.matchingRequest(request, now, "reopened:" + previousQuotationId);
+    notifications.matchingRequest(request, now, "reopened:" + now.toEpochMilli());
     requests.flush();
     return Detail.of(request);
   }
@@ -239,6 +278,43 @@ public class ServiceRequestService {
         attachments.read(attachment),
         attachment.getContentType(),
         attachment.getOriginalFilename());
+  }
+
+  // The customer lock serializes submissions from different drafts and devices.
+  private void checkDuplicate(
+      Long customer,
+      Long exclude,
+      Long category,
+      AddressSnapshot address,
+      String title,
+      String description,
+      Instant now) {
+    var active =
+        List.of(
+            ServiceRequestStatus.OPEN,
+            ServiceRequestStatus.ASSIGNED,
+            ServiceRequestStatus.IN_PROGRESS);
+    for (var item : requests.findByCustomerIdAndCategoryIdAndStatusIn(customer, category, active)) {
+      if (item.getId().equals(exclude) || item.due(now)) continue;
+      var other = item.getAddress();
+      if (address.getProvinceCode().equals(other.getProvinceCode())
+          && address.getWardCode().equals(other.getWardCode())
+          && canonical(address.getStreetAddress()).equals(canonical(other.getStreetAddress()))
+          && canonical(title).equals(canonical(item.getTitle()))
+          && canonical(description).equals(canonical(item.getDescription()))) {
+        throw new ApiException(
+            ErrorCode.SERVICE_REQUEST_DUPLICATE,
+            Map.of("existingRequestId", item.getId().toString()));
+      }
+    }
+  }
+
+  private static String canonical(String text) {
+    return Normalizer.normalize(text, Normalizer.Form.NFC)
+        .toLowerCase(Locale.ROOT)
+        .strip()
+        .replaceAll("(?U)\\s+", " ")
+        .replaceFirst("[.!?]+$", "");
   }
 
   private ServiceRequest owned(Long id, Long customerId) {

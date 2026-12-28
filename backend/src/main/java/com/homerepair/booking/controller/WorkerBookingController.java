@@ -100,11 +100,16 @@ public class WorkerBookingController {
     return service.depart(principal, id);
   }
 
+  public record Arrival(@jakarta.validation.constraints.NotBlank String code) {}
+
   @PostMapping("/{id}/arrive")
-  @Operation(summary = "ON_THE_WAY → ARRIVED")
+  @Operation(
+      summary = "Request a code without a body, then submit the customer code to confirm arrival")
   public WorkerView arrive(
-      @AuthenticationPrincipal AuthenticatedUser principal, @PathVariable Long id) {
-    return service.arrive(principal, id);
+      @AuthenticationPrincipal AuthenticatedUser principal,
+      @PathVariable Long id,
+      @Valid @RequestBody(required = false) Arrival body) {
+    return service.arrive(principal, id, body == null ? null : body.code());
   }
 
   @PostMapping("/{id}/start")
@@ -114,7 +119,16 @@ public class WorkerBookingController {
     return service.startWork(principal, id);
   }
 
-  @PostMapping("/{id}/adjustments")
+  @PostMapping(path = "/{id}/adjustments", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+  public WorkerView proposeWithEvidence(
+      @AuthenticationPrincipal AuthenticatedUser principal,
+      @PathVariable Long id,
+      @Valid @RequestPart("data") BookingForms.Adjustment data,
+      @RequestPart("evidence") MultipartFile evidence) {
+    return service.proposeAdjustment(principal, id, data, evidence);
+  }
+
+  @PostMapping(path = "/{id}/adjustments", consumes = MediaType.APPLICATION_JSON_VALUE)
   @Operation(
       summary = "Propose a revised price after inspection (ARRIVED or IN_PROGRESS)",
       description = "Applied only after the customer approves; work is blocked while pending.")
@@ -122,7 +136,7 @@ public class WorkerBookingController {
       @AuthenticationPrincipal AuthenticatedUser principal,
       @PathVariable Long id,
       @Valid @RequestBody BookingForms.Adjustment body) {
-    return service.proposeAdjustment(principal, id, body);
+    return service.proposeAdjustment(principal, id, body, null);
   }
 
   @PostMapping("/{id}/adjustments/{adjustmentId}/withdraw")
@@ -135,7 +149,9 @@ public class WorkerBookingController {
   }
 
   @PostMapping("/{id}/reschedules")
-  @Operation(summary = "Propose a new appointment (CONFIRMED); the customer must accept it")
+  @Operation(
+      summary =
+          "Propose an appointment before departure or for a repair follow-up; the customer must accept it")
   public WorkerView proposeReschedule(
       @AuthenticationPrincipal AuthenticatedUser principal,
       @PathVariable Long id,
@@ -206,8 +222,15 @@ public class WorkerBookingController {
     return service.cancel(principal, id, body.reason());
   }
 
+  @PostMapping("/{id}/request-contact")
+  public WorkerView requestContact(
+      @AuthenticationPrincipal AuthenticatedUser principal, @PathVariable Long id) {
+    return service.requestContact(principal, id);
+  }
+
   @PostMapping("/{id}/no-show")
-  @Operation(summary = "Report that the customer was not there (ARRIVED, appointment time reached)")
+  @Operation(
+      summary = "Report customer absence after 15 minutes past both check-in and appointment time")
   public WorkerView reportNoShow(
       @AuthenticationPrincipal AuthenticatedUser principal,
       @PathVariable Long id,
@@ -220,7 +243,7 @@ public class WorkerBookingController {
       summary = "Stop the service after inspection (ARRIVED or IN_PROGRESS)",
       description =
           "type UNABLE_TO_REPAIR (no fee) or ADJUSTMENT_REJECTED (after the customer rejected the"
-              + " latest adjustment; the agreed inspection fee becomes payable).")
+              + " latest adjustment; no inspection fee).")
   public WorkerView terminate(
       @AuthenticationPrincipal AuthenticatedUser principal,
       @PathVariable Long id,

@@ -70,9 +70,12 @@ export function CustomerQuotations({
     queryKey: [...quotationKeys.received(request.id), sort],
     queryFn: () => customerQuotationsApi.list(request.id, sort),
     placeholderData: keepPreviousData,
+    refetchInterval: request.status === 'OPEN' ? 60000 : false,
   });
   const items = quotations.data ?? [];
-  const active = items.filter((quotation) => quotation.status === 'SUBMITTED');
+  const active = items.filter(
+    (quotation) => quotation.status === 'SUBMITTED' && quotation.unavailableReason !== 'EXPIRED',
+  );
   const lowest = minBy(active, (quotation) => quotation.price.estimatedTotal);
   const earliestId = [...active].sort((a, b) =>
     `${a.appointment.date}T${a.appointment.time}`.localeCompare(
@@ -289,6 +292,11 @@ function QuotationCard({
           {quotation.status === 'SUBMITTED' && (
             <RejectQuotation requestId={requestId} quotation={quotation} />
           )}
+          {quotation.acceptable && (
+            <p className="text-sm">
+              Báo giá có hiệu lực 48 giờ từ lần cập nhật cuối và cần đặt trước ít nhất 30 phút.
+            </p>
+          )}
           {quotation.acceptable ? (
             <Button onClick={onChoose}>
               <UserCheck aria-hidden="true" /> Chọn thợ này
@@ -408,7 +416,7 @@ function AcceptQuotationDialog({
       title={`Chọn ${quotation.worker.displayName}?`}
       detail={`Tổng ước tính ${formatMoney(quotation.price.estimatedTotal)}, hẹn ${appointmentLabel(
         quotation.appointment,
-      )}. Lịch hẹn được xác nhận ngay, các báo giá khác sẽ được đóng và yêu cầu không nhận thêm báo giá.`}
+      )}. ${quotation.price.inspectionFee ? `Nếu bạn chủ động dừng sau kiểm tra, phí là ${formatMoney(quotation.price.inspectionFee)}. ` : ''}Lịch hẹn được xác nhận ngay, các báo giá khác sẽ được đóng và yêu cầu không nhận thêm báo giá.`}
       action="Xác nhận chọn thợ"
       actionVariant="default"
       pendingLabel="Đang xác nhận…"
@@ -420,6 +428,11 @@ function AcceptQuotationDialog({
         if (!accept.isPending) accept.mutate();
       }}
     >
+      {getApiError(accept.error)?.code === 'CUSTOMER_PAYMENT_OVERDUE' && (
+        <Link to="/customer/payments" className="font-semibold underline">
+          Xem hóa đơn cần thanh toán
+        </Link>
+      )}
       <Alert variant="info">
         <Info aria-hidden="true" />
         <p>

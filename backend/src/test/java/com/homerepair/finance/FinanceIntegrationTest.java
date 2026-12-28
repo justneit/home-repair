@@ -312,6 +312,44 @@ class FinanceIntegrationTest extends AbstractIntegrationTest {
     assertIntegrity();
   }
 
+  @Autowired private com.homerepair.finance.payment.CustomerPaymentPolicy paymentPolicy;
+
+  @Test
+  void overdueInvoiceBlocksBookingUntilSettled() {
+    String customer = customer("owner@example.com", "0902345678");
+    String worker = approvedWorker("tho@example.com", "0912345678");
+    int booking = awaitingPayment(customer, worker, 300_000);
+    long request = publish(customer);
+    int quote =
+        json(
+            post(
+                JOBS + "/" + request + "/quotations",
+                worker,
+                quotation(300_000, future(20), "09:00")),
+            "$.id");
+    String url = REQUESTS + "/" + request + "/quotations/" + quote + "/accept";
+    jdbc.update(
+        "UPDATE booking_invoices SET issued_at=UTC_TIMESTAMP()-INTERVAL 25 HOUR WHERE booking_id=?",
+        booking);
+    paymentPolicy.remind();
+    paymentPolicy.remind();
+    jdbc.update(
+        "UPDATE booking_invoices SET issued_at=UTC_TIMESTAMP()-INTERVAL 73 HOUR WHERE booking_id=?",
+        booking);
+    paymentPolicy.remind();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM in_app_notifications WHERE event_key LIKE 'invoice:%:late:%'",
+                Integer.class))
+        .isEqualTo(2);
+    assertThat(post(url, customer, "{\"revision\":1}"))
+        .bodyJson()
+        .extractingPath("$.code")
+        .isEqualTo("CUSTOMER_PAYMENT_OVERDUE");
+    payCash(customer, worker, booking);
+    assertThat(post(url, customer, "{\"revision\":1}")).hasStatusOk();
+  }
+
   @Test
   void overdueDebtBlocksNewQuotationsAndAcceptance() {
     String customer = customer("owner@example.com", "0902345678");
@@ -334,7 +372,7 @@ class FinanceIntegrationTest extends AbstractIntegrationTest {
         .asList()
         .contains("DEBT_OVERDUE");
 
-    long other = publish(customer);
+    long other = publish(customer, "Vòi nước tầng hai bị rò rỉ");
     var refused =
         post(JOBS + "/" + other + "/quotations", worker, quotation(300_000, future(21), "09:00"));
     assertThat(refused).hasStatus(HttpStatus.CONFLICT);
@@ -921,9 +959,16 @@ class FinanceIntegrationTest extends AbstractIntegrationTest {
 
   private int startedBooking(String customer, String worker, long labor) {
     int booking = confirmedBooking(customer, worker, labor);
-    for (String step : List.of("depart", "arrive", "start")) {
-      assertThat(post(WORKER_BOOKINGS + "/" + booking + "/" + step, worker, null)).hasStatusOk();
-    }
+    jdbc.update(
+        "UPDATE bookings SET starts_at=UTC_TIMESTAMP(),ends_at=UTC_TIMESTAMP()+INTERVAL 1 HOUR WHERE id=?",
+        booking);
+    String url = WORKER_BOOKINGS + "/" + booking;
+    assertThat(post(url + "/depart", worker, null)).hasStatusOk();
+    assertThat(post(url + "/arrive", worker, null)).hasStatusOk();
+    String code =
+        jdbc.queryForObject("SELECT arrival_code FROM bookings WHERE id=?", String.class, booking);
+    assertThat(post(url + "/arrive", worker, "{\"code\":\"" + code + "\"}")).hasStatusOk();
+    assertThat(post(url + "/start", worker, null)).hasStatusOk();
     return booking;
   }
 
@@ -981,6 +1026,10 @@ class FinanceIntegrationTest extends AbstractIntegrationTest {
   }
 
   private long publish(String token) {
+    return publish(token, "Vòi nước bị rò rỉ");
+  }
+
+  private long publish(String token, String title) {
     var address =
         post(
             "/api/v1/customer/addresses",
@@ -998,11 +1047,11 @@ class FinanceIntegrationTest extends AbstractIntegrationTest {
         address.getResponse().getStatus() == 201 ? json(address, "$.id") : json(address, "$[0].id");
     String data =
         """
-        {"clientRequestId":"%s","categoryId":%d,"title":"Vòi nước bị rò rỉ",
+        {"clientRequestId":"%s","categoryId":%d,"title":"%s",
          "description":"Vòi nước bồn rửa chén bị rỉ nước liên tục cả ngày",
          "addressId":%d,"scheduleType":"FLEXIBLE","estimatedBudget":500000}
         """
-            .formatted(UUID.randomUUID(), plumbing, addressId);
+            .formatted(UUID.randomUUID(), plumbing, title, addressId);
     var request =
         multipart(HttpMethod.POST, REQUESTS)
             .file(

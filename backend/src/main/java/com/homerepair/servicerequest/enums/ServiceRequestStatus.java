@@ -11,6 +11,7 @@ import java.util.Set;
 public enum ServiceRequestStatus {
   /** Published and visible for matching; workers may send quotations. */
   OPEN,
+  EXPIRED,
   /** A quotation was accepted and its booking is confirmed; the worker has not set out yet. */
   ASSIGNED,
   /** The worker is on the way, on site, repairing, or waiting for the customer's confirmation. */
@@ -33,7 +34,8 @@ public enum ServiceRequestStatus {
 
   private static final Map<ServiceRequestStatus, Set<ServiceRequestStatus>> TRANSITIONS =
       Map.of(
-          OPEN, Set.of(ASSIGNED, CANCELLED),
+          OPEN, Set.of(ASSIGNED, CANCELLED, EXPIRED),
+          EXPIRED, Set.of(OPEN),
           ASSIGNED, Set.of(IN_PROGRESS, CANCELLED, WORKER_CANCELLED),
           IN_PROGRESS, Set.of(AWAITING_PAYMENT, CANCELLED, WORKER_CANCELLED, TERMINATED, DISPUTED),
           AWAITING_PAYMENT, Set.of(COMPLETED),

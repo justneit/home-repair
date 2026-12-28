@@ -69,6 +69,12 @@ public class CustomerBookingController {
     return service.cancel(principal, id, body.reason());
   }
 
+  @PostMapping("/bookings/{id}/request-contact")
+  public CustomerView requestContact(
+      @AuthenticationPrincipal AuthenticatedUser principal, @PathVariable Long id) {
+    return service.requestContact(principal, id);
+  }
+
   @PostMapping("/bookings/{id}/no-show")
   @Operation(
       summary = "Report that the worker did not come",
@@ -175,6 +181,14 @@ public class CustomerBookingController {
       @PathVariable Long id,
       @Valid @RequestBody BookingForms.Reason body) {
     return service.dispute(principal, id, body.reason());
+  }
+
+  @GetMapping("/bookings/{id}/adjustments/{adjustmentId}/evidence")
+  public ResponseEntity<byte[]> evidence(
+      @AuthenticationPrincipal AuthenticatedUser principal,
+      @PathVariable Long id,
+      @PathVariable Long adjustmentId) {
+    return PhotoResponses.of(service.evidence(principal, id, adjustmentId));
   }
 
   @GetMapping("/bookings/{id}/photos/{photoId}")

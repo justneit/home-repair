@@ -190,6 +190,36 @@ public class Booking {
   @Column(name = "arrived_at")
   private Instant arrivedAt;
 
+  private static final java.security.SecureRandom RANDOM = new java.security.SecureRandom();
+  private Instant checkInAt;
+
+  @Column(length = 6)
+  private String arrivalCode;
+
+  private Instant codeExpiresAt;
+  private int codeFailures;
+
+  public static final class InvalidCode extends ApiException {
+    public InvalidCode() {
+      super(ErrorCode.BOOKING_CODE_INVALID);
+    }
+  }
+
+  private boolean canDepart(Instant now) {
+    return !now.isBefore(startsAt.minus(Duration.ofHours(2)));
+  }
+
+  private boolean canReportAbsent(Instant now) {
+    return checkInAt != null
+        && !now.isBefore(checkInAt.plus(Duration.ofMinutes(15)))
+        && !now.isBefore(startsAt.plus(Duration.ofMinutes(15)));
+  }
+
+  private boolean revisiting() {
+    return status == BookingStatus.IN_PROGRESS
+        && latestReport().filter(r -> r.getStatus() == ReportStatus.ISSUE_REPORTED).isPresent();
+  }
+
   @Column(name = "started_at")
   private Instant startedAt;
 
@@ -267,17 +297,82 @@ public class Booking {
 
   // --- worker progress -------------------------------------------------------------------------
 
+  private boolean canRequestContact(ActorRole role, Instant now) {
+    return status.isBeforeExecution()
+        && !now.isBefore(startsAt.minus(Duration.ofMinutes(30)))
+        && events.stream()
+            .noneMatch(e ->
+                e.getAction() == BookingAction.CONTACT_REQUESTED
+                    && e.getActorRole() == role
+                    && e.getCreatedAt().isAfter(now.minus(Duration.ofMinutes(15))));
+  }
+
+  public void expirePendingReschedule(Instant now) {
+    pendingReschedule()
+        .filter(r -> r.expiredAt(now))
+        .ifPresent(r -> {
+          r.respond(RescheduleStatus.EXPIRED, null, "Hết thời hạn phản hồi", now);
+          touch(now);
+          record(
+              BookingAction.RESCHEDULE_EXPIRED,
+              status,
+              "Giữ lịch hẹn đã xác nhận",
+              Actor.system(),
+              now);
+        });
+  }
+
+  public void expireUnusedAppointment(Instant now) {
+    if (status != BookingStatus.CONFIRMED
+        || pendingReschedule().isPresent()
+        || now.isBefore(endsAt.plus(Duration.ofHours(24)))) return;
+    close(
+        BookingStatus.CANCELLED,
+        ClosureReason.INACTIVE,
+        BookingAction.CANCELLED,
+        "Quá 24 giờ sau khi kết thúc lịch hẹn mà thợ chưa xuất phát",
+        Actor.system(),
+        now);
+  }
+
+  public void requestContact(Actor actor, Instant now) {
+    if (!canRequestContact(actor.role(), now))
+      throw new ApiException(ErrorCode.BOOKING_STATUS_CONFLICT);
+    touch(now);
+    record(BookingAction.CONTACT_REQUESTED, status, null, actor, now);
+  }
+
   public void depart(Actor actor, Instant now) {
     requireStatus(BookingStatus.CONFIRMED);
     if (pendingReschedule().isPresent()) {
       throw new ApiException(ErrorCode.BOOKING_RESCHEDULE_PENDING);
     }
+    if (!canDepart(now)) throw new ApiException(ErrorCode.BOOKING_ACTION_TOO_EARLY);
     departedAt = now;
     transition(BookingStatus.ON_THE_WAY, BookingAction.DEPARTED, null, actor, now);
   }
 
-  public void arrive(Actor actor, Instant now) {
+  public void arrive(String code, Actor actor, Instant now) {
     requireStatus(BookingStatus.ON_THE_WAY);
+    if (code == null) {
+      if (codeExpiresAt != null && now.isBefore(codeExpiresAt))
+        throw new ApiException(ErrorCode.BOOKING_STATUS_CONFLICT);
+      if (checkInAt == null) checkInAt = now;
+      arrivalCode = String.valueOf(100000 + RANDOM.nextInt(900000));
+      codeExpiresAt = now.plus(Duration.ofMinutes(15));
+      codeFailures = 0;
+      touch(now);
+      record(BookingAction.CHECKED_IN, status, null, actor, now);
+      return;
+    }
+    if (arrivalCode == null || !now.isBefore(codeExpiresAt) || codeFailures >= 5)
+      throw new InvalidCode();
+    if (!arrivalCode.equals(code)) {
+      codeFailures++;
+      throw new InvalidCode();
+    }
+    arrivalCode = null;
+    codeExpiresAt = null;
     arrivedAt = now;
     transition(BookingStatus.ARRIVED, BookingAction.ARRIVED, null, actor, now);
   }
@@ -296,6 +391,8 @@ public class Booking {
       long labor, long material, String reason, Actor actor, Instant now) {
     requireStatus(BookingStatus.ARRIVED, BookingStatus.IN_PROGRESS);
     requireNoPendingAdjustment();
+    if (pendingReschedule().isPresent())
+      throw new ApiException(ErrorCode.BOOKING_RESCHEDULE_PENDING);
     if (labor == laborCost && material == materialCost) {
       throw new ApiException(
           ErrorCode.VALIDATION_ERROR,
@@ -364,7 +461,8 @@ public class Booking {
   /** Either party proposes a new date/time (same duration) before the worker sets out. */
   public BookingReschedule proposeReschedule(
       LocalDate date, LocalTime time, String reason, Actor actor, Instant now) {
-    requireStatus(BookingStatus.CONFIRMED);
+    if (!revisiting()) requireStatus(BookingStatus.CONFIRMED);
+    requireNoPendingAdjustment();
     if (pendingReschedule().isPresent()) {
       throw new ApiException(ErrorCode.BOOKING_RESCHEDULE_PENDING);
     }
@@ -381,8 +479,9 @@ public class Booking {
 
   /** The other party accepts; the caller has checked the worker's schedule for conflicts. */
   public void acceptReschedule(Long rescheduleId, Actor actor, Instant now) {
-    requireStatus(BookingStatus.CONFIRMED);
+    if (!revisiting()) requireStatus(BookingStatus.CONFIRMED);
     BookingReschedule reschedule = pendingRescheduleFromOtherParty(rescheduleId, actor);
+    if (reschedule.expiredAt(now)) throw new ApiException(ErrorCode.BOOKING_STATUS_CONFLICT);
     reschedule.respond(RescheduleStatus.ACCEPTED, actor.user(), null, now);
     schedule(reschedule.getProposedDate(), reschedule.getProposedTime(), durationMinutes);
     touch(now);
@@ -420,7 +519,11 @@ public class Booking {
   public CompletionReport submitCompletion(
       CompletionReport.Content content, Actor actor, Instant now) {
     requireStatus(BookingStatus.IN_PROGRESS);
+    if (pendingReschedule().isPresent())
+      throw new ApiException(ErrorCode.BOOKING_RESCHEDULE_PENDING);
     requireNoPendingAdjustment();
+    if (revisiting() && now.isBefore(startsAt))
+      throw new ApiException(ErrorCode.BOOKING_ACTION_TOO_EARLY);
     var report = new CompletionReport(this, content, actor.user(), now);
     reports.add(report);
     completionSubmittedAt = now;
@@ -468,13 +571,13 @@ public class Booking {
   }
 
   /**
-   * No-show report. The worker reports an absent customer once on site and the appointment time has
-   * come; the customer reports a worker who has not arrived 30 minutes after the appointment.
+   * No-show report. The worker waits 15 minutes after both check-in and appointment time; the
+   * customer reports a worker who has not arrived 30 minutes after the appointment.
    */
   public void reportNoShow(String reason, Actor actor, Instant now) {
     if (actor.role() == ActorRole.WORKER) {
-      requireStatus(BookingStatus.ARRIVED);
-      if (now.isBefore(startsAt)) {
+      requireStatus(BookingStatus.ON_THE_WAY);
+      if (!canReportAbsent(now)) {
         throw new ApiException(ErrorCode.BOOKING_ACTION_TOO_EARLY);
       }
       requireNoPendingAdjustment();
@@ -506,7 +609,7 @@ public class Booking {
    * Stops the service after the inspection. Worker: {@code UNABLE_TO_REPAIR}, or {@code
    * ADJUSTMENT_REJECTED} when the customer rejected the latest adjustment. Customer: {@code
    * CUSTOMER_DECLINED} while the worker is on site and has not started. The agreed inspection fee
-   * becomes payable only for the last two.
+   * becomes payable only when the customer explicitly declines.
    */
   public void terminate(ClosureReason reason, String note, Actor actor, Instant now) {
     switch (reason) {
@@ -721,7 +824,7 @@ public class Booking {
     Set<BookingOperation> ops = EnumSet.noneOf(BookingOperation.class);
     boolean adjustmentPending = pendingAdjustment().isPresent();
     var reschedule = pendingReschedule();
-    if (status == BookingStatus.CONFIRMED) {
+    if (status == BookingStatus.CONFIRMED || (revisiting() && !adjustmentPending)) {
       if (reschedule.isEmpty()) {
         ops.add(BookingOperation.PROPOSE_RESCHEDULE);
       } else if (reschedule.get().getProposedByRole() == role) {
@@ -732,6 +835,7 @@ public class Booking {
     }
     if (status.isBeforeExecution()) {
       ops.add(BookingOperation.CANCEL);
+      if (canRequestContact(role, now)) ops.add(BookingOperation.REQUEST_CONTACT);
     }
     boolean disputable =
         status == BookingStatus.ARRIVED
@@ -743,20 +847,23 @@ public class Booking {
     if (role == ActorRole.WORKER) {
       switch (status) {
         case CONFIRMED -> {
-          if (reschedule.isEmpty()) ops.add(BookingOperation.DEPART);
+          if (reschedule.isEmpty() && canDepart(now)) ops.add(BookingOperation.DEPART);
         }
-        case ON_THE_WAY -> ops.add(BookingOperation.ARRIVE);
+        case ON_THE_WAY -> {
+          ops.add(BookingOperation.ARRIVE);
+          if (canReportAbsent(now)) ops.add(BookingOperation.REPORT_CUSTOMER_NO_SHOW);
+        }
         case ARRIVED -> {
           if (!adjustmentPending) {
             ops.add(BookingOperation.START_WORK);
             ops.add(BookingOperation.PROPOSE_ADJUSTMENT);
-            if (!now.isBefore(startsAt)) ops.add(BookingOperation.REPORT_CUSTOMER_NO_SHOW);
           }
           ops.add(BookingOperation.TERMINATE);
         }
         case IN_PROGRESS -> {
-          if (!adjustmentPending) {
-            ops.add(BookingOperation.SUBMIT_COMPLETION);
+          if (!adjustmentPending && reschedule.isEmpty()) {
+            if (!revisiting() || !now.isBefore(startsAt))
+              ops.add(BookingOperation.SUBMIT_COMPLETION);
             ops.add(BookingOperation.PROPOSE_ADJUSTMENT);
           }
           ops.add(BookingOperation.TERMINATE);
@@ -854,6 +961,8 @@ public class Booking {
     if (target == BookingStatus.CANCELLED) {
       paymentStatus = PaymentStatus.NOT_REQUIRED;
     }
+    arrivalCode = null;
+    codeExpiresAt = null;
     transition(target, action, note, actor, now);
   }
 

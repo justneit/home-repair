@@ -416,6 +416,28 @@ describe('bookings', () => {
     await waitFor(() => expect(router.state.location.search).toContain('month='));
   });
 
+  it('requires the six digits shared by the customer before starting work', async () => {
+    asWorker();
+    vi.mocked(workerBookingsApi.get).mockResolvedValue(
+      workerBooking({
+        status: 'ON_THE_WAY',
+        actions: ['ARRIVE'],
+        codeExpiresAt: new Date(Date.now() + 900000).toISOString(),
+      }),
+    );
+    vi.mocked(workerBookingsApi.arrive).mockResolvedValue(
+      workerBooking({ status: 'ARRIVED', actions: ['START_WORK'] }),
+    );
+    renderApp('/worker/bookings/9');
+    const input = await screen.findByLabelText(/Mã xác nhận đến nơi từ khách/);
+    const confirm = screen.getByRole('button', { name: 'Xác nhận mã đến nơi' });
+    expect(confirm).toBeDisabled();
+    fireEvent.change(input, { target: { value: '123456' } });
+    fireEvent.click(confirm);
+    expect(await screen.findByRole('button', { name: 'Bắt đầu sửa chữa' })).toBeEnabled();
+    expect(workerBookingsApi.arrive).toHaveBeenCalledWith(9, '123456');
+  });
+
   it('gives the worker one primary action per status', async () => {
     asWorker();
     vi.mocked(workerBookingsApi.get).mockResolvedValue(workerBooking());
@@ -504,8 +526,13 @@ describe('bookings', () => {
     });
     expect(form.getByText(/Tổng mới/)).toHaveTextContent('700.000');
     fireEvent.click(form.getByRole('button', { name: 'Gửi đề xuất cho khách' }));
+    expect(form.getByText('Cần ảnh hiện trạng khi tăng giá.')).toBeInTheDocument();
+    const evidence = new File(['png'], 'photo.png', { type: 'image/png' });
+    fireEvent.change(form.getByLabelText(/Ảnh hiện trạng/), { target: { files: [evidence] } });
+    fireEvent.click(form.getByRole('button', { name: 'Gửi đề xuất cho khách' }));
     await waitFor(() =>
       expect(workerBookingsApi.proposeAdjustment).toHaveBeenCalledWith(9, {
+        evidence,
         laborCost: 450_000,
         materialCost: 250_000,
         reason: 'Ống nước nứt thêm một đoạn trong tường.',

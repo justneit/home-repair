@@ -104,6 +104,14 @@ public class BookingReschedule {
     this.createdAt = now;
   }
 
+  public boolean expiredAt(Instant now) {
+    Instant original = Booking.instantOf(previousDate, previousTime);
+    Instant proposed = Booking.instantOf(proposedDate, proposedTime);
+    return !now.isBefore(createdAt.plus(java.time.Duration.ofHours(24)))
+        || proposed.isBefore(now.plus(java.time.Duration.ofMinutes(30)))
+        || (original.isAfter(createdAt) && !now.isBefore(original));
+  }
+
   boolean isPending() {
     return status == RescheduleStatus.PENDING;
   }

@@ -41,6 +41,14 @@ export function AdminBookingDetailPage() {
               BOOKING_STATUS_LABEL[data.booking.status as BookingStatus] ?? data.booking.status
             }
           />
+          {data.inspectionStats && data.inspectionStats.inspected > 0 && (
+            <p className="rounded-xl border bg-card p-4 text-sm">
+              Trong {data.inspectionStats.inspected} lần đến kiểm tra, thợ đã đề xuất tăng giá ở{' '}
+              {Math.round((100 * data.inspectionStats.increases) / data.inspectionStats.inspected)}%
+              số đơn. Tỷ lệ dừng hoặc hủy sau kiểm tra là{' '}
+              {Math.round((100 * data.inspectionStats.stopped) / data.inspectionStats.inspected)}%.
+            </p>
+          )}
           {cancel.isSuccess && (
             <Alert variant="success">
               <CheckCircle2 aria-hidden="true" />

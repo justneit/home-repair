@@ -117,7 +117,10 @@ public final class ServiceRequestResponses {
           request.getEstimatedBudget(),
           request.getAttachments().size(),
           request.getActiveQuotationCount(),
-          progress,
+          request.getStatus() == ServiceRequestStatus.OPEN
+                  || request.getStatus() == ServiceRequestStatus.EXPIRED
+              ? null
+              : progress,
           request.getCreatedAt());
     }
   }
@@ -136,6 +139,7 @@ public final class ServiceRequestResponses {
       boolean editable,
       boolean cancellable,
       boolean reopenable,
+      Instant expiresAt,
       int activeQuotationCount,
       Long assignedWorkerProfileId,
       Long acceptedQuotationId,
@@ -158,7 +162,9 @@ public final class ServiceRequestResponses {
           request.getStatus(),
           request.isEditable(),
           request.getStatus().isCancellableByCustomer(),
-          request.getStatus() == ServiceRequestStatus.WORKER_CANCELLED,
+          request.getStatus() == ServiceRequestStatus.WORKER_CANCELLED
+              || request.getStatus() == ServiceRequestStatus.EXPIRED,
+          request.getStatus() == ServiceRequestStatus.OPEN ? request.deadline() : null,
           request.getActiveQuotationCount(),
           request.getAssignedWorker() == null ? null : request.getAssignedWorker().getId(),
           request.getAcceptedQuotationId(),

@@ -40,6 +40,7 @@ public class WorkerEligibility {
     /** The request is no longer open for quotations. */
     REQUEST_CLOSED,
     /** The worker already has another appointment overlapping the proposed one. */
+    EXPIRED,
     SCHEDULE_CONFLICT,
     /**
      * Debt over the limit, overdue debt, a frozen wallet or not enough capacity for the platform
