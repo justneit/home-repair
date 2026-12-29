@@ -46,6 +46,7 @@ export const ISSUE_LABEL: Record<EligibilityIssue, string> = {
   NOT_MATCHING: 'Yêu cầu không còn thuộc dịch vụ hoặc khu vực của bạn.',
   REQUEST_CLOSED: 'Yêu cầu đã đóng, không nhận báo giá mới.',
   EXPIRED: 'Báo giá đã hết hạn. Bạn có thể chờ báo giá mới.',
+  FINANCIAL_RESTRICTION: 'Vui lòng kiểm tra hạn mức và tình trạng ví để nhận việc.',
   SCHEDULE_CONFLICT:
     'Bạn đã có lịch hẹn khác trùng hoặc cách dưới 15 phút so với thời gian của báo giá này.',
 };
@@ -60,10 +61,12 @@ export const UNAVAILABLE_REASON_LABEL: Record<EligibilityIssue, string> = {
   NOT_MATCHING: 'Thợ không còn phục vụ dịch vụ hoặc khu vực này.',
   REQUEST_CLOSED: 'Yêu cầu đã đóng.',
   EXPIRED: 'Báo giá đã hết hạn. Bạn có thể chờ báo giá mới.',
+  FINANCIAL_RESTRICTION: 'Thợ hiện không thể nhận việc mới.',
   SCHEDULE_CONFLICT: 'Thợ đã có lịch hẹn khác trùng hoặc cách dưới 15 phút so với thời gian này.',
 };
 
 export const JOB_SORT_OPTIONS: { value: JobSort; label: string }[] = [
+  { value: 'RECOMMENDED', label: 'Phù hợp nhất' },
   { value: 'NEWEST', label: 'Mới nhất' },
   { value: 'BUDGET_DESC', label: 'Ngân sách cao nhất' },
   { value: 'FEWEST_QUOTATIONS', label: 'Ít báo giá nhất' },
@@ -76,6 +79,10 @@ export const QUOTED_OPTIONS: { value: QuotedFilter; label: string }[] = [
 ];
 
 export const QUOTATION_SORT_OPTIONS: { value: QuotationSort; label: string }[] = [
+  { value: 'RECOMMENDED', label: 'Phù hợp nhất' },
+  { value: 'DISTANCE', label: 'Gần nhất' },
+  { value: 'RATING', label: 'Đánh giá cao nhất' },
+  { value: 'EXPERIENCE', label: 'Kinh nghiệm nhiều nhất' },
   { value: 'PRICE', label: 'Giá thấp nhất' },
   { value: 'APPOINTMENT', label: 'Hẹn sớm nhất' },
   { value: 'NEWEST', label: 'Gửi gần đây' },

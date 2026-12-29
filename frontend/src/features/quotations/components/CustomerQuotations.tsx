@@ -1,13 +1,20 @@
+import {
+  Explanation,
+  MatchRating,
+  MatchDistance,
+  Recommendations,
+} from '@/features/matching/Recommendations';
 import { WorkerRating } from '@/features/reviews/Reputation';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ArrowUpRight,
   BadgeCheck,
+  ChevronDown,
   CalendarClock,
   CheckCircle2,
   Clock,
   FileText,
   Info,
-  Sparkles,
   TrendingDown,
   UserCheck,
 } from 'lucide-react';
@@ -18,13 +25,7 @@ import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { NativeSelect } from '@/components/ui/native-select';
-import { aiApi } from '@/features/ai/api/ai-api';
-import {
-  AiPriceLevelBadge,
-  AiQuotationRangeBanner,
-} from '@/features/ai/components/AiQuotationReference';
-import type { AiAnalyzeResponse } from '@/features/ai/types';
+import { QuotationSortPicker } from './QuotationSortPicker';
 import { getApiError } from '@/features/auth/lib/error-messages';
 import { ChatServiceLink } from '@/features/chat/ChatLinks';
 import { bookingKeys } from '@/features/bookings/api/bookings-api';
@@ -36,7 +37,6 @@ import { PriceBreakdown } from '@/features/quotations/components/PriceBreakdown'
 import { QuotationStatusBadge } from '@/features/quotations/components/QuotationStatusBadge';
 import {
   CLOSED_REASON_LABEL,
-  QUOTATION_SORT_OPTIONS,
   UNAVAILABLE_REASON_LABEL,
   appointmentLabel,
   formatDuration,
@@ -57,15 +57,8 @@ export function CustomerQuotations({
   request: ServiceRequestDetail;
   onAccepted: (message: string) => void;
 }) {
-  const [sort, setSort] = useState<QuotationSort>('PRICE');
+  const [sort, setSort] = useState<QuotationSort>('RECOMMENDED');
   const [choosing, setChoosing] = useState<CustomerQuotation | null>(null);
-  const aiBenchmark = useMutation({
-    mutationFn: () =>
-      aiApi.analyze({
-        description: request.description,
-        selectedCategoryId: request.category.id,
-      }),
-  });
   const quotations = useQuery({
     queryKey: [...quotationKeys.received(request.id), sort],
     queryFn: () => customerQuotationsApi.list(request.id, sort),
@@ -86,93 +79,69 @@ export function CustomerQuotations({
   if (request.status === 'CANCELLED' && items.length === 0) return null;
 
   return (
-    <Card>
-      <CardHeader className="flex flex-wrap items-center justify-between gap-3">
-        <CardTitle as="h2" className="text-lg">
-          Báo giá đã nhận{items.length > 0 && ` (${items.length})`}
-        </CardTitle>
-        <div className="flex flex-wrap items-center gap-2.5">
-          {items.length > 0 && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={aiBenchmark.isPending}
-              onClick={() => aiBenchmark.mutate()}
-            >
-              <Sparkles aria-hidden="true" />
-              {aiBenchmark.isPending ? 'Đang đối chiếu AI…' : 'Đối chiếu giá AI'}
-            </Button>
+    <>
+      <Card className="gap-4">
+        <CardHeader className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6">
+          <CardTitle as="h2" className="text-lg">
+            Báo giá đã nhận{items.length > 0 && ` (${items.length})`}
+          </CardTitle>
+          {items.length > 1 && <QuotationSortPicker value={sort} onChange={setSort} />}
+        </CardHeader>
+        <CardContent className="grid min-w-0 gap-4 px-3 sm:px-6">
+          {request.status === 'OPEN' && <EstimateNotice />}
+          {quotations.isPending && <AccountLoading>Đang tải báo giá…</AccountLoading>}
+          {quotations.isError && (
+            <AccountFeedback error={quotations.error} retry={() => void quotations.refetch()} />
           )}
-          {items.length > 1 && (
-            <div className="flex items-center gap-2">
-              <label htmlFor="quotation-sort" className="text-sm font-semibold">
-                Sắp xếp
-              </label>
-              <NativeSelect
-                id="quotation-sort"
-                value={sort}
-                onChange={(event) => setSort(event.target.value as QuotationSort)}
-                className="h-10 w-auto"
-              >
-                {QUOTATION_SORT_OPTIONS.map(({ value, label }) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </NativeSelect>
+          {quotations.isSuccess && items.length === 0 && (
+            <div className="grid justify-items-center gap-2 py-4 text-center">
+              <IconTile icon={FileText} />
+              <p className="font-semibold">Chưa có báo giá nào</p>
+              <p className="max-w-md text-sm text-muted-foreground">
+                Thợ phù hợp với dịch vụ và khu vực của bạn sẽ gửi báo giá tại đây. Bạn có thể so
+                sánh và chọn thợ mà không cần thanh toán trước.
+              </p>
             </div>
           )}
-        </div>
-      </CardHeader>
-      <CardContent className="grid gap-4">
-        {request.status === 'OPEN' && <EstimateNotice />}
-        {aiBenchmark.data && <AiQuotationRangeBanner analysis={aiBenchmark.data} />}
-        {quotations.isPending && <AccountLoading>Đang tải báo giá…</AccountLoading>}
-        {quotations.isError && (
-          <AccountFeedback error={quotations.error} retry={() => void quotations.refetch()} />
+          {items.length > 0 && (
+            <ul className="grid gap-4">
+              {items.map((quotation) => (
+                <li key={quotation.id}>
+                  <QuotationCard
+                    quotation={quotation}
+                    requestId={request.id}
+                    lowest={active.length > 1 && quotation.id === lowest?.id}
+                    earliest={active.length > 1 && quotation.id === earliestId}
+                    onChoose={() => setChoosing(quotation)}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+        {choosing && (
+          <AcceptQuotationDialog
+            requestId={request.id}
+            quotation={choosing}
+            onClose={() => setChoosing(null)}
+            onAccepted={() => {
+              setChoosing(null);
+              onAccepted(
+                `Đã chọn ${choosing.worker.displayName}. Lịch hẹn đã được xác nhận, bạn có thể theo dõi tiến độ ngay tại đây.`,
+              );
+            }}
+          />
         )}
-        {quotations.isSuccess && items.length === 0 && (
-          <div className="grid justify-items-center gap-2 py-4 text-center">
-            <IconTile icon={FileText} />
-            <p className="font-semibold">Chưa có báo giá nào</p>
-            <p className="max-w-md text-sm text-muted-foreground">
-              Thợ phù hợp với dịch vụ và khu vực của bạn sẽ gửi báo giá tại đây. Bạn có thể so sánh
-              và chọn thợ mà không cần thanh toán trước.
-            </p>
-          </div>
-        )}
-        {items.length > 0 && (
-          <ul className="grid gap-4">
-            {items.map((quotation) => (
-              <li key={quotation.id}>
-                <QuotationCard
-                  quotation={quotation}
-                  requestId={request.id}
-                  lowest={active.length > 1 && quotation.id === lowest?.id}
-                  earliest={active.length > 1 && quotation.id === earliestId}
-                  aiAnalysis={aiBenchmark.data}
-                  onChoose={() => setChoosing(quotation)}
-                />
-              </li>
-            ))}
-          </ul>
-        )}
-      </CardContent>
-      {choosing && (
-        <AcceptQuotationDialog
-          requestId={request.id}
-          quotation={choosing}
-          onClose={() => setChoosing(null)}
-          onAccepted={() => {
-            setChoosing(null);
-            onAccepted(
-              `Đã chọn ${choosing.worker.displayName}. Lịch hẹn đã được xác nhận, bạn có thể theo dõi tiến độ ngay tại đây.`,
-            );
-          }}
+      </Card>
+      {request.status === 'OPEN' && !quotations.isPending && (
+        <Recommendations
+          id={request.id}
+          quotedProfiles={items
+            .filter((q) => q.status === 'SUBMITTED')
+            .map((q) => q.worker.profileId)}
         />
       )}
-    </Card>
+    </>
   );
 }
 
@@ -181,14 +150,12 @@ function QuotationCard({
   requestId,
   lowest,
   earliest,
-  aiAnalysis,
   onChoose,
 }: {
   quotation: CustomerQuotation;
   requestId: number;
   lowest: boolean;
   earliest: boolean;
-  aiAnalysis?: AiAnalyzeResponse;
   onChoose: () => void;
 }) {
   const { worker } = quotation;
@@ -199,10 +166,10 @@ function QuotationCard({
       className={
         accepted
           ? 'grid gap-4 rounded-2xl border border-success/40 bg-success/6 p-4 sm:p-5'
-          : 'grid gap-4 rounded-2xl border p-4 sm:p-5'
+          : 'grid min-w-0 gap-4 rounded-2xl border p-4 sm:p-5'
       }
     >
-      <header className="flex flex-wrap items-center gap-3">
+      <header className="flex flex-wrap items-start gap-3 sm:items-center">
         <WorkerPhoto
           avatar
           className="size-12 sm:size-12"
@@ -214,21 +181,42 @@ function QuotationCard({
               : undefined
           }
         />
-        <div className="grid min-w-0 flex-1 gap-1">
-          <h3 className="font-bold wrap-anywhere">{worker.displayName}</h3>
-          {worker.publicProfile && <WorkerRating id={worker.profileId} />}
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+        <div className="grid min-w-0 flex-1 basis-44 gap-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <h3 className="font-heading text-lg font-bold wrap-anywhere">
+              {worker.publicProfile ? (
+                <Link
+                  to={'/workers/' + worker.profileId}
+                  aria-label="Xem hồ sơ thợ"
+                  className="inline-flex items-center gap-1 underline-offset-4 hover:underline"
+                >
+                  {worker.displayName}
+                  <ArrowUpRight aria-hidden="true" className="size-4 shrink-0" />
+                </Link>
+              ) : (
+                worker.displayName
+              )}
+            </h3>
+            {worker.verified && (
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-success-strong">
+                <BadgeCheck className="size-4" aria-hidden="true" />
+                Đã xác minh
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+            {quotation.match ? (
+              <MatchRating match={quotation.match} />
+            ) : (
+              worker.publicProfile && <WorkerRating id={worker.profileId} />
+            )}
             {worker.yearsOfExperience !== null && (
               <span>{worker.yearsOfExperience} năm kinh nghiệm</span>
             )}
-            {worker.verified && (
-              <span className="flex items-center gap-1 text-success-strong">
-                <BadgeCheck className="size-4" aria-hidden="true" /> Đã xác minh
-              </span>
-            )}
-          </p>
+            {quotation.match && <MatchDistance match={quotation.match} />}
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 empty:hidden">
           {quotation.status !== 'SUBMITTED' && <QuotationStatusBadge status={quotation.status} />}
           {lowest && (
             <Badge variant="info">
@@ -240,71 +228,71 @@ function QuotationCard({
               <Clock aria-hidden="true" /> Hẹn sớm nhất
             </Badge>
           )}
-          <AiPriceLevelBadge quotedTotal={quotation.price.estimatedTotal} analysis={aiAnalysis} />
         </div>
       </header>
+      {quotation.match && (
+        <Explanation match={quotation.match} recommended={quotation.recommended} />
+      )}
 
-      <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,18rem)]">
-        <div className="grid content-start gap-3 text-sm">
-          <p className="flex items-start gap-2">
-            <CalendarClock className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-            <span>
-              <span className="font-semibold">{appointmentLabel(quotation.appointment)}</span>
-              <span className="block text-muted-foreground">
-                Dự kiến {formatDuration(quotation.appointment.durationMinutes)}
-              </span>
+      <div className="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-center">
+        <div className="flex items-start gap-2.5 text-sm">
+          <CalendarClock className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
+          <p>
+            <span className="block font-semibold">{appointmentLabel(quotation.appointment)}</span>
+            <span className="text-muted-foreground">
+              Dự kiến {formatDuration(quotation.appointment.durationMinutes)}
             </span>
           </p>
-          <div>
-            <p className="font-semibold">Cách xử lý</p>
-            <p className="wrap-anywhere whitespace-pre-line text-muted-foreground">
-              {quotation.approach}
-            </p>
-          </div>
-          {quotation.notes && (
-            <div>
-              <p className="font-semibold">Ghi chú</p>
-              <p className="wrap-anywhere whitespace-pre-line text-muted-foreground">
-                {quotation.notes}
-              </p>
-            </div>
-          )}
         </div>
-        <PriceBreakdown price={quotation.price} className="content-start" />
+        <div className="flex flex-wrap items-center justify-between gap-x-2 sm:block sm:text-right">
+          <p className="text-sm text-muted-foreground">Tổng ước tính</p>
+          <p className="font-heading text-2xl font-bold text-primary tabular-nums">
+            {formatMoney(quotation.price.estimatedTotal)}
+          </p>
+        </div>
       </div>
-
-      <footer className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
-        <p className="text-xs text-muted-foreground">
-          {quotation.revision > 1
-            ? `Cập nhật lúc ${formatDateTime(quotation.updatedAt)}`
-            : `Gửi lúc ${formatDateTime(quotation.submittedAt)}`}
+      {!!quotation.price.inspectionFee && (
+        <p className="text-sm">
+          Phí nếu dừng sau kiểm tra: <strong>{formatMoney(quotation.price.inspectionFee)}</strong>
         </p>
-        <div className="flex flex-wrap items-center gap-2">
-          {worker.publicProfile && (
-            <Link
-              to={`/workers/${worker.profileId}`}
-              className="text-sm font-semibold text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/40"
-            >
-              Xem hồ sơ thợ
-            </Link>
+      )}
+      <details className="group border-y text-sm">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 font-semibold [&::-webkit-details-marker]:hidden">
+          Cách xử lý và chi tiết chi phí
+          <ChevronDown className="size-4 shrink-0 group-open:rotate-180" aria-hidden="true" />
+        </summary>
+        <div className="grid gap-3 pb-4">
+          <p className="leading-relaxed wrap-anywhere whitespace-pre-line">{quotation.approach}</p>
+          {quotation.notes && (
+            <p className="wrap-anywhere whitespace-pre-line">
+              <strong>Ghi chú</strong> · {quotation.notes}
+            </p>
           )}
-          <ChatServiceLink requestId={requestId} quotationId={quotation.id} />
+          <PriceBreakdown price={quotation.price} className="rounded-xl bg-background p-3" />
+        </div>
+      </details>
+      <footer className="grid gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           {quotation.status === 'SUBMITTED' && (
             <RejectQuotation requestId={requestId} quotation={quotation} />
           )}
+          <ChatServiceLink requestId={requestId} quotationId={quotation.id} />
           {quotation.acceptable && (
-            <p className="text-sm">
-              Báo giá có hiệu lực 48 giờ từ lần cập nhật cuối và cần đặt trước ít nhất 30 phút.
-            </p>
-          )}
-          {quotation.acceptable ? (
-            <Button onClick={onChoose}>
-              <UserCheck aria-hidden="true" /> Chọn thợ này
+            <Button className="w-full sm:w-auto" onClick={onChoose}>
+              <UserCheck aria-hidden="true" />
+              Chọn thợ này
             </Button>
-          ) : (
-            <StatusNote quotation={quotation} />
           )}
         </div>
+        {!quotation.acceptable && <StatusNote quotation={quotation} />}
+        <p className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <span>
+            {quotation.revision > 1
+              ? 'Cập nhật lúc ' + formatDateTime(quotation.updatedAt)
+              : 'Gửi lúc ' + formatDateTime(quotation.submittedAt)}
+          </span>
+          {quotation.acceptable && <span>Hiệu lực 48 giờ · Đặt trước ít nhất 30 phút</span>}
+        </p>
       </footer>
     </article>
   );
@@ -326,6 +314,7 @@ function RejectQuotation({
       await Promise.all([
         queries.invalidateQueries({ queryKey: quotationKeys.received(requestId) }),
         queries.invalidateQueries({ queryKey: ['chat'] }),
+        queries.invalidateQueries({ queryKey: ['matching', requestId] }),
       ]);
     },
   });
@@ -334,6 +323,7 @@ function RejectQuotation({
       <Button
         size="sm"
         variant="ghost"
+        className="mr-auto px-1 sm:px-3.5"
         onClick={() => {
           reject.reset();
           setConfirm(true);

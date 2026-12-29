@@ -4,6 +4,10 @@ package com.homerepair.quotation.enums;
 public enum QuotationSort {
   /** Lowest estimated total first. */
   PRICE,
+  RECOMMENDED,
+  RATING,
+  DISTANCE,
+  EXPERIENCE,
   /** Earliest proposed appointment first. */
   APPOINTMENT,
   /** Most recently submitted first. */

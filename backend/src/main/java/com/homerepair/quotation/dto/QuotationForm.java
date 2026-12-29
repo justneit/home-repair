@@ -13,7 +13,7 @@ import java.time.LocalTime;
 public record QuotationForm(
     @Schema(description = "Estimated labor cost (VND)", example = "350000")
         @NotNull(message = "Vui lòng nhập tiền công.")
-        @Min(value = 10_000, message = "Tiền công tối thiểu 10.000 ₫.")
+        @Min(value = QuotationForm.MIN_LABOR, message = "Tiền công tối thiểu 10.000 ₫.")
         @Max(value = 500_000_000, message = "Tiền công tối đa 500.000.000 ₫.")
         Long laborCost,
     @Schema(description = "Estimated material or replacement part cost (VND); 0 if none")
@@ -41,4 +41,6 @@ public record QuotationForm(
         Integer estimatedDurationMinutes,
     @Schema(example = "Tôi mang sẵn ron thay thế.")
         @Size(max = 1000, message = "Ghi chú tối đa 1000 ký tự.")
-        String notes) {}
+        String notes) {
+  public static final long MIN_LABOR = 10_000;
+}

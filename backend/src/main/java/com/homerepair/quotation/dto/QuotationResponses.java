@@ -1,5 +1,6 @@
 package com.homerepair.quotation.dto;
 
+import com.homerepair.matching.MatchingModel.Match;
 import com.homerepair.quotation.entity.Quotation;
 import com.homerepair.quotation.entity.QuotationEvent;
 import com.homerepair.quotation.enums.QuotationAction;
@@ -215,8 +216,8 @@ public final class QuotationResponses {
   }
 
   /**
-   * Public worker data shown with a quotation. Only real data: no ratings, reviews or job counts
-   * exist yet. {@code publicProfile} tells whether {@code /api/v1/workers/{profileId}} is
+   * Public worker data shown with a quotation. Ratings and service-specific experience accompany
+   * the match. {@code publicProfile} tells whether {@code /api/v1/workers/{profileId}} is
    * available.
    */
   public record WorkerInfo(
@@ -268,11 +269,18 @@ public final class QuotationResponses {
       WorkerInfo worker,
       boolean acceptable,
       Issue unavailableReason,
+      Match match,
+      boolean recommended,
       Instant submittedAt,
       Instant updatedAt,
       Instant acceptedAt) {
     public static CustomerView of(
-        Quotation quotation, WorkerInfo worker, boolean acceptable, Issue unavailableReason) {
+        Quotation quotation,
+        WorkerInfo worker,
+        boolean acceptable,
+        Issue unavailableReason,
+        Match match,
+        boolean recommended) {
       return new CustomerView(
           quotation.getId(),
           quotation.getStatus(),
@@ -285,6 +293,8 @@ public final class QuotationResponses {
           worker,
           acceptable,
           unavailableReason,
+          match,
+          recommended,
           quotation.getSubmittedAt(),
           quotation.getUpdatedAt(),
           quotation.getAcceptedAt());

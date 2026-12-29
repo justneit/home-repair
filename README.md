@@ -14,6 +14,7 @@ price adjustments, rescheduling and completion (see [docs/bookings.md](docs/book
 transaction chat and in-app notifications (see [API and retention policy](docs/chat-and-notifications.md)).
 Payments (VNPay Sandbox or cash), worker wallets, commission, settlement and simulated withdrawals are
 described in [docs/finance.md](docs/finance.md).
+See [worker matching and recommendations](docs/worker-matching.md) for scoring, eligibility and configuration.
 See [reviews and worker reputation](docs/reviews.md) for eligibility, statistics, responses and moderation.
 See [administration](docs/admin.md) for the admin dashboard, user and booking management, disputes,
 reports, system settings and the audit log.

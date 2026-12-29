@@ -83,6 +83,7 @@ public class WorkerVerificationApplication {
       name = "worker_application_categories",
       joinColumns = @JoinColumn(name = "application_id"),
       inverseJoinColumns = @JoinColumn(name = "category_id"))
+  @org.hibernate.annotations.BatchSize(size = 50)
   private Set<ServiceCategory> categories = new HashSet<>();
 
   @ElementCollection(fetch = FetchType.LAZY)

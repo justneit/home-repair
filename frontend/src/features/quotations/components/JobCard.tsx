@@ -33,6 +33,10 @@ export function JobCard({ job }: { job: JobSummary }) {
       </div>
       <div className="grid gap-1">
         <h2 className="text-lg font-bold wrap-anywhere">{job.title}</h2>
+        <p className="text-sm text-success-strong">
+          Đúng chuyên môn và khu vực{job.relevantExperience ? ' · Đã làm dịch vụ này' : ''}
+          {job.schedule.type === 'SPECIFIC' ? ' · Trống lịch lúc bắt đầu' : ''}
+        </p>
         <p className="line-clamp-2 text-sm wrap-anywhere text-muted-foreground">
           {job.descriptionPreview}
         </p>

@@ -74,7 +74,7 @@ public class WorkerJobController {
       @RequestParam(required = false) ScheduleType scheduleType,
       @RequestParam(required = false) String provinceCode,
       @RequestParam(defaultValue = "ALL") QuotedFilter quoted,
-      @RequestParam(defaultValue = "NEWEST") JobSort sort,
+      @RequestParam(defaultValue = "RECOMMENDED") JobSort sort,
       @RequestParam(defaultValue = "0") int page,
       @RequestParam(defaultValue = "10") int size) {
     return jobs.list(

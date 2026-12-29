@@ -31,7 +31,7 @@ export function WorkerJobsPage() {
   const scheduleType = SCHEDULE_OPTIONS.find(({ value }) => value === params.get('schedule'))
     ?.value as ScheduleType | undefined;
   const quoted = pick<QuotedFilter>(params.get('quoted'), QUOTED_OPTIONS, 'ALL');
-  const sort = pick<JobSort>(params.get('sort'), JOB_SORT_OPTIONS, 'NEWEST');
+  const sort = pick<JobSort>(params.get('sort'), JOB_SORT_OPTIONS, 'RECOMMENDED');
   const page = Math.max(Number.parseInt(params.get('page') ?? '1', 10) || 1, 1);
   const [search, setSearch] = useState(q);
 
@@ -61,14 +61,15 @@ export function WorkerJobsPage() {
       category: categoryId,
       schedule: scheduleType,
       quoted: quoted === 'ALL' ? undefined : quoted,
-      sort: sort === 'NEWEST' ? undefined : sort,
+      sort: sort === 'RECOMMENDED' ? undefined : sort,
       page,
       ...next,
     };
     const query = new URLSearchParams();
     for (const [key, value] of Object.entries(merged)) {
       if (value === undefined || value === '' || (key === 'page' && value === 1)) continue;
-      if ((key === 'quoted' && value === 'ALL') || (key === 'sort' && value === 'NEWEST')) continue;
+      if ((key === 'quoted' && value === 'ALL') || (key === 'sort' && value === 'RECOMMENDED'))
+        continue;
       query.set(key, String(value));
     }
     setParams(query);

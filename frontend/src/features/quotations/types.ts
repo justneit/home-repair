@@ -27,10 +27,12 @@ export type EligibilityIssue =
   | 'NOT_MATCHING'
   | 'REQUEST_CLOSED'
   | 'EXPIRED'
+  | 'FINANCIAL_RESTRICTION'
   | 'SCHEDULE_CONFLICT';
-export type JobSort = 'NEWEST' | 'BUDGET_DESC' | 'FEWEST_QUOTATIONS';
+export type JobSort = 'RECOMMENDED' | 'NEWEST' | 'BUDGET_DESC' | 'FEWEST_QUOTATIONS';
 export type QuotedFilter = 'ALL' | 'QUOTED' | 'NOT_QUOTED';
-export type QuotationSort = 'PRICE' | 'APPOINTMENT' | 'NEWEST';
+export type QuotationSort =
+  'RECOMMENDED' | 'DISTANCE' | 'EXPERIENCE' | 'RATING' | 'PRICE' | 'APPOINTMENT' | 'NEWEST';
 
 /** Whole VND. `inspectionFee` applies only if the customer declines the repair. */
 export interface QuotationPrice {
@@ -101,6 +103,7 @@ export interface MyQuotation {
 }
 
 export interface JobSummary {
+  relevantExperience?: boolean;
   id: number;
   title: string;
   descriptionPreview: string;
@@ -199,6 +202,8 @@ export interface QuotationWorker {
 }
 
 export interface CustomerQuotation {
+  match?: import('@/features/matching/Recommendations').Match | null;
+  recommended?: boolean;
   id: number;
   status: QuotationStatus;
   closedReason: QuotationClosedReason | null;
