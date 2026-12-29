@@ -36,6 +36,8 @@ public interface QuotationRepository extends JpaRepository<Quotation, Long> {
       """)
   Optional<Quotation> findActive(Long requestId, Long workerId);
 
+  List<Quotation> findByRequestIdAndStatus(Long requestId, QuotationStatus status);
+
   /** The worker's most recent quotation for the request, whatever its status. */
   Optional<Quotation> findFirstByRequestIdAndWorkerIdOrderByIdDesc(Long requestId, Long workerId);
 
@@ -66,6 +68,12 @@ public interface QuotationRepository extends JpaRepository<Quotation, Long> {
           """)
   Page<Quotation> findForWorker(Long workerId, QuotationStatus status, Pageable pageable);
 
-  @EntityGraph(attributePaths = {"worker", "worker.user"})
+  @EntityGraph(
+      attributePaths = {
+        "worker",
+        "worker.user",
+        "worker.approvedApplication",
+        "worker.approvedApplication.documents"
+      })
   List<Quotation> findByRequestIdAndStatusIn(Long requestId, Collection<QuotationStatus> statuses);
 }

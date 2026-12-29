@@ -242,7 +242,7 @@ describe('job discovery and quotations', () => {
     });
     await waitFor(() =>
       expect(jobsApi.list).toHaveBeenLastCalledWith(
-        expect.objectContaining({ quoted: 'NOT_QUOTED', sort: 'NEWEST', page: 0 }),
+        expect.objectContaining({ quoted: 'NOT_QUOTED', sort: 'RECOMMENDED', page: 0 }),
       ),
     );
     fireEvent.change(screen.getByLabelText('Sắp xếp'), { target: { value: 'BUDGET_DESC' } });
@@ -406,6 +406,24 @@ describe('job discovery and quotations', () => {
     renderApp('/customer/requests/42');
 
     const first = await screen.findByRole('article', { name: 'Báo giá của Trần Văn Thợ' });
+    expect(customerQuotationsApi.list).toHaveBeenCalledWith(42, 'RECOMMENDED');
+    const picker = screen.getByRole('combobox', { name: 'Sắp xếp' });
+    fireEvent.click(picker);
+    expect(screen.getByRole('option', { selected: true })).toHaveTextContent('Phù hợp nhất');
+    fireEvent.keyDown(picker, { key: 'ArrowDown' });
+    fireEvent.keyDown(picker, { key: 'Escape' });
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(picker).toHaveTextContent('Phù hợp nhất');
+    for (const [sort, label] of Object.entries({
+      PRICE: 'Giá thấp nhất',
+      RATING: 'Đánh giá cao nhất',
+      DISTANCE: 'Gần nhất',
+      EXPERIENCE: 'Kinh nghiệm nhiều nhất',
+    })) {
+      fireEvent.click(picker);
+      fireEvent.click(screen.getByRole('option', { name: label }));
+      await waitFor(() => expect(customerQuotationsApi.list).toHaveBeenLastCalledWith(42, sort));
+    }
     expect(within(first).getByText('Giá thấp nhất')).toBeInTheDocument();
     expect(
       within(screen.getByRole('article', { name: 'Báo giá của Lê Văn Sửa' })).getByText(
@@ -420,7 +438,10 @@ describe('job discovery and quotations', () => {
       '/workers/101',
     );
 
-    fireEvent.change(screen.getByLabelText('Sắp xếp'), { target: { value: 'APPOINTMENT' } });
+    fireEvent.keyDown(picker, { key: 'Enter' });
+    fireEvent.keyDown(picker, { key: 'End' });
+    fireEvent.keyDown(picker, { key: 'ArrowUp' });
+    fireEvent.keyDown(picker, { key: 'Enter' });
     await waitFor(() =>
       expect(customerQuotationsApi.list).toHaveBeenLastCalledWith(42, 'APPOINTMENT'),
     );

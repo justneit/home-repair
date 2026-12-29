@@ -1,11 +1,15 @@
 package com.homerepair.quotation.service;
 
+import com.homerepair.booking.entity.Booking;
+import com.homerepair.booking.service.WorkerSchedule;
 import com.homerepair.common.exception.ApiException;
 import com.homerepair.common.exception.ErrorCode;
 import com.homerepair.common.response.PageResponse;
+import com.homerepair.finance.wallet.FinanceEligibility;
 import com.homerepair.quotation.dto.JobResponses.Eligibility;
 import com.homerepair.quotation.dto.JobResponses.JobDetail;
 import com.homerepair.quotation.dto.JobResponses.JobSummary;
+import com.homerepair.quotation.dto.QuotationForm;
 import com.homerepair.quotation.entity.Quotation;
 import com.homerepair.quotation.enums.JobSort;
 import com.homerepair.quotation.enums.QuotedFilter;
@@ -22,9 +26,15 @@ import com.homerepair.servicerequest.enums.ScheduleType;
 import com.homerepair.storage.FileStorageService;
 import com.homerepair.worker.dto.CategorySummary;
 import com.homerepair.worker.service.WorkerServiceAreas;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
@@ -55,6 +65,9 @@ public class JobDiscoveryService {
       QuotedFilter quoted,
       JobSort sort) {}
 
+  private final WorkerSchedule schedule;
+  private final Clock clock;
+  private final FinanceEligibility finance;
   private final WorkerEligibility eligibility;
   private final JobRepository jobs;
   private final QuotationRepository quotations;
@@ -66,7 +79,13 @@ public class JobDiscoveryService {
       JobRepository jobs,
       QuotationRepository quotations,
       WorkerServiceAreas areas,
-      FileStorageService storage) {
+      FileStorageService storage,
+      WorkerSchedule schedule,
+      Clock clock,
+      FinanceEligibility finance) {
+    this.schedule = schedule;
+    this.clock = clock;
+    this.finance = finance;
     this.eligibility = eligibility;
     this.jobs = jobs;
     this.quotations = quotations;
@@ -77,6 +96,9 @@ public class JobDiscoveryService {
   public Eligibility eligibility(AuthenticatedUser principal) {
     Worker worker = eligibility.signedIn(principal);
     List<Issue> issues = worker.generalIssues();
+    if (!finance
+        .blockers(worker.profileId(), finance.estimateCommission(QuotationForm.MIN_LABOR))
+        .isEmpty()) issues.add(Issue.FINANCIAL_RESTRICTION);
     return new Eligibility(
         issues.isEmpty(),
         worker.profile().getAvailability(),
@@ -98,13 +120,19 @@ public class JobDiscoveryService {
         PageRequest.of(
             Math.max(page, 0),
             Math.clamp(size, 1, MAX_PAGE_SIZE),
-            (filter.sort() == null ? JobSort.NEWEST : filter.sort()).sort());
+            (filter.sort() == null ? JobSort.RECOMMENDED : filter.sort()).sort());
     var categoryIds = worker.activeCategoryIds();
     if (!worker.generalIssues().isEmpty()
+        || !finance
+            .blockers(worker.profileId(), finance.estimateCommission(QuotationForm.MIN_LABOR))
+            .isEmpty()
         || (filter.categoryId() != null && !categoryIds.contains(filter.categoryId()))) {
       return PageResponse.<ServiceRequest, JobSummary>from(
-          Page.empty(pageable), request -> JobSummary.of(request, null));
+          Page.empty(pageable), request -> JobSummary.of(request, null, false));
     }
+    var experienced = jobs.experienced(worker.profileId());
+    var now = clock.instant();
+    var local = now.atZone(ZoneId.of("Asia/Ho_Chi_Minh"));
     Page<ServiceRequest> result =
         jobs.discover(
             worker.profileId(),
@@ -114,6 +142,12 @@ public class JobDiscoveryService {
             blankToNull(filter.provinceCode()),
             Searches.likePattern(filter.query()),
             (filter.quoted() == null ? QuotedFilter.ALL : filter.quoted()).name(),
+            now.minus(Duration.ofDays(1)),
+            now.minus(Duration.ofDays(7)),
+            local.toLocalDate(),
+            excluded(worker.profileId(), categoryIds, now),
+            filter.sort() == null || filter.sort() == JobSort.RECOMMENDED,
+            experienced,
             pageable);
     Map<Long, Quotation> mine =
         result.isEmpty()
@@ -126,7 +160,34 @@ public class JobDiscoveryService {
                 .collect(
                     Collectors.toMap(
                         quotation -> quotation.getRequest().getId(), Function.identity()));
-    return PageResponse.from(result, request -> JobSummary.of(request, mine.get(request.getId())));
+    return PageResponse.from(
+        result,
+        request ->
+            JobSummary.of(
+                request,
+                mine.get(request.getId()),
+                experienced.contains(request.getCategory().getId())));
+  }
+
+  // Before pagination, check only today's exact visits and dates touched by reservations.
+  private Set<Long> excluded(Long worker, Set<Long> categories, Instant now) {
+    var slots = schedule.reservations(Set.of(worker));
+    var days = new HashSet<java.time.LocalDate>();
+    days.add(now.atZone(Booking.VIETNAM).toLocalDate());
+    for (var slot : slots) {
+      var first =
+          slot.startsAt().minus(Duration.ofMinutes(30)).atZone(Booking.VIETNAM).toLocalDate();
+      var last = slot.endsAt().plus(Duration.ofMinutes(15)).atZone(Booking.VIETNAM).toLocalDate();
+      first.datesUntil(last.plusDays(1)).forEach(days::add);
+    }
+    var excluded = new HashSet<Long>();
+    for (var visit : jobs.visits(worker, categories, days)) {
+      var start = Booking.instantOf(visit.date(), visit.time());
+      if (!start.isAfter(now)
+          || slots.stream().anyMatch(slot -> WorkerSchedule.overlaps(slot, start, 15)))
+        excluded.add(visit.id());
+    }
+    return excluded;
   }
 
   public JobDetail get(AuthenticatedUser principal, Long id) {

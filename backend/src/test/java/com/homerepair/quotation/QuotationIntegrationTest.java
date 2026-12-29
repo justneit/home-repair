@@ -62,6 +62,110 @@ class QuotationIntegrationTest extends AbstractIntegrationTest {
   }
 
   @Test
+  void usesOnlyVisibleReviewsAndKeepsRankingIndependentOfPrice() throws Exception {
+    String firstCustomer = customer("first@example.com", "0902345678");
+    long booked = publish(firstCustomer, plumbing, address(firstCustomer, BA_DINH));
+    String novice = approvedWorker("novice@example.com", "0912345671", plumbing, BA_DINH);
+    String worker = approvedWorker("tho@example.com", "0912345678", plumbing, BA_DINH);
+    int quote = json(post(JOBS + "/" + booked + "/quotations", worker, quotation(300000)), "$.id");
+    assertThat(accept(firstCustomer, booked, quote, 1)).hasStatusOk();
+    jdbc.update("UPDATE bookings SET status='COMPLETED' WHERE quotation_id=?", quote);
+    jdbc.update(
+        "INSERT INTO booking_reviews(booking_id,rating,feedback,tags,created_at) SELECT id,5,'Tay nghề tốt','WORKMANSHIP',UTC_TIMESTAMP() FROM bookings WHERE quotation_id=?",
+        quote);
+    String customer = customer("second@example.com", "0902345679");
+    long id = publish(customer, plumbing, address(customer, BA_DINH));
+    String url = REQUESTS + "/" + id + "/quotations?sort=";
+    int cheap = json(post(JOBS + "/" + id + "/quotations", novice, quotation(200000)), "$.id");
+    int skilled = json(post(JOBS + "/" + id + "/quotations", worker, quotation(400000)), "$.id");
+    for (String sort : List.of("EXPERIENCE", "RATING", "RECOMMENDED")) {
+      var result = get(url + sort, customer);
+      assertThat(result).bodyJson().extractingPath("$[0].id").isEqualTo(skilled);
+      assertThat(result).bodyJson().extractingPath("$[0].match.reviews").isEqualTo(1);
+      assertThat(result).bodyJson().extractingPath("$[0].match.factors.skill").isEqualTo(93.33);
+    }
+    var price = get(url + "PRICE", customer);
+    assertThat(price).bodyJson().extractingPath("$[0].id").isEqualTo(cheap);
+    assertThat(price).bodyJson().extractingPath("$[1].recommended").isEqualTo(true);
+    jdbc.update("UPDATE booking_reviews SET hidden=1");
+    var hidden = get(url + "EXPERIENCE", customer);
+    assertThat(hidden).bodyJson().extractingPath("$[0].match.reviews").isEqualTo(0);
+    assertThat(hidden).bodyJson().extractingPath("$[0].match.factors.skill").isEqualTo(90.0);
+    assertThat(accept(customer, id, cheap, 1)).hasStatusOk();
+    assertThat(get("/api/v1/admin/matching", admin))
+        .bodyJson()
+        .extractingPath("$.chosen")
+        .isEqualTo(0);
+  }
+
+  @Test
+  void scheduleAndWalletAreHardGatesBeforeScoring() throws Exception {
+    String customer = customer("owner@example.com", "0902345678");
+    int address = address(customer, BA_DINH);
+    long booked = publish(customer, plumbing, address);
+    String worker = approvedWorker("tho@example.com", "0912345678", plumbing, BA_DINH);
+    int quote = json(post(JOBS + "/" + booked + "/quotations", worker, quotation(300000)), "$.id");
+    assertThat(accept(customer, booked, quote, 1)).hasStatusOk();
+    customer = customer("second@example.com", "0902345679");
+    long id = publish(customer, plumbing, address(customer, BA_DINH));
+    String url = REQUESTS + "/" + id + "/recommendations";
+    jdbc.update(
+        "UPDATE service_requests SET schedule_type='SPECIFIC',preferred_date=?,preferred_time=(SELECT appointment_time FROM bookings LIMIT 1) WHERE id=?",
+        future(3),
+        id);
+    assertThat(get(url, customer)).bodyJson().extractingPath("$.length()").isEqualTo(0);
+    assertThat(get(JOBS, worker)).bodyJson().extractingPath("$.totalElements").isEqualTo(0);
+    jdbc.update(
+        "UPDATE service_requests SET preferred_time=ADDTIME(preferred_time,'01:45:00') WHERE id=?",
+        id);
+    assertThat(get(url, customer)).bodyJson().extractingPath("$.length()").isEqualTo(1);
+    assertThat(get(JOBS + "?size=1", worker))
+        .bodyJson()
+        .extractingPath("$.totalElements")
+        .isEqualTo(1);
+    jdbc.update("UPDATE worker_wallets SET status='FROZEN'");
+    assertThat(get(url, customer)).bodyJson().extractingPath("$.length()").isEqualTo(0);
+    assertThat(get(JOBS, worker)).bodyJson().extractingPath("$.totalElements").isEqualTo(0);
+  }
+
+  @Test
+  void recommendationsRespectPrivacyLiveEligibilityAndPolicy() throws Exception {
+    String customer = customer("owner@example.com", "0902345678");
+    long id = publish(customer, plumbing, address(customer, BA_DINH));
+    String url = REQUESTS + "/" + id + "/recommendations";
+    String worker = approvedWorker("tho@example.com", "0912345678", plumbing, BA_DINH);
+    String settings = "/api/v1/admin/matching";
+    String origin = "/api/v1/worker/matching-origin";
+    assertThat(get(settings, customer)).hasStatus(HttpStatus.FORBIDDEN);
+    assertThat(get(url, worker)).hasStatus(HttpStatus.FORBIDDEN);
+    assertThat(get(url, customer("other@example.com", "0902345679")))
+        .hasStatus(HttpStatus.NOT_FOUND);
+    var initial = get(url, customer);
+    assertThat(initial).bodyJson().extractingPath("$[0].score").isEqualTo(76.36);
+    assertThat(initial).bodyJson().extractingPath("$[0].reviews").isEqualTo(0);
+    assertThat(put(origin, worker, "{\"latitude\":91,\"longitude\":105}"))
+        .hasStatus(HttpStatus.BAD_REQUEST);
+    assertThat(put(origin, worker, "{\"latitude\":21,\"longitude\":105}")).hasStatusOk();
+    jdbc.update("UPDATE service_requests SET latitude=21.01,longitude=105 WHERE id=?", id);
+    var located = get(url, customer);
+    assertThat(located).bodyJson().extractingPath("$[0].distanceKm").isEqualTo(1);
+    assertThat(located.getResponse().getContentAsString())
+        .doesNotContain("latitude", "longitude", "streetAddress", "wallet");
+    String body =
+        """
+        {"version":1,"reason":"Điều chỉnh thử nghiệm","settings":{"skill":30,"distance":25,"reputation":20,"availability":15,"experience":10,"topN":1,"minimum":99,"radiusKm":30,"experienceJobs":20,"maxJobs":0}}
+        """;
+    assertThat(put(settings, admin, body.replace("30", "31"))).hasStatus(HttpStatus.BAD_REQUEST);
+    assertThat(put(settings, admin, body)).hasStatusOk();
+    assertThat(put(settings, admin, body)).hasStatus(HttpStatus.CONFLICT);
+    assertThat(get(url, customer)).bodyJson().extractingPath("$.length()").isEqualTo(0);
+    assertThat(get(settings, admin))
+        .bodyJson()
+        .extractingPath("$.versions[0].version")
+        .isEqualTo(2);
+  }
+
+  @Test
   void matchesOpenRequestsByCategoryAreaAndAvailabilityWithoutExposingPrivateData()
       throws Exception {
     String customer = customer("owner@example.com", "0902345678");
@@ -245,6 +349,8 @@ class QuotationIntegrationTest extends AbstractIntegrationTest {
         json(post(JOBS + "/" + request + "/quotations", second, quotation(500_000)), "$.id");
 
     var received = get(REQUESTS + "/" + request + "/quotations?sort=PRICE", customer);
+    assertThat(received).bodyJson().extractingPath("$[0].recommended").isEqualTo(true);
+    assertThat(received).bodyJson().extractingPath("$[1].recommended").isEqualTo(false);
     assertThat(received).hasStatusOk();
     assertThat(received).bodyJson().extractingPath("$[*].id").isEqualTo(List.of(cheap, pricey));
     assertThat(received).bodyJson().extractingPath("$[0].acceptable").isEqualTo(true);

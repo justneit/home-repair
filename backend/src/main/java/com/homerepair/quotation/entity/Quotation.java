@@ -27,6 +27,7 @@ import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -230,6 +231,13 @@ public class Quotation {
         QuotationClosedReason.BOOKING_CANCELLED.name(),
         actor,
         now);
+  }
+
+  public boolean expired(Instant now) {
+    return com.homerepair.booking.entity.Booking.instantOf(
+                getAppointmentDate(), getAppointmentTime())
+            .isBefore(now.plus(30, ChronoUnit.MINUTES))
+        || !now.isBefore(getUpdatedAt().plus(48, ChronoUnit.HOURS));
   }
 
   public boolean isActive() {

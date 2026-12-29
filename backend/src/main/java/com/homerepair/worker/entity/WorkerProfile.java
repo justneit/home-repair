@@ -75,6 +75,7 @@ public class WorkerProfile {
   @CollectionTable(
       name = "worker_service_areas",
       joinColumns = @JoinColumn(name = "worker_profile_id"))
+  @org.hibernate.annotations.BatchSize(size = 50)
   private Set<WorkerServiceArea> serviceAreas = new HashSet<>();
 
   @Column(name = "approved_at")

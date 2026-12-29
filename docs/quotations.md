@@ -129,7 +129,7 @@ CUSTOMER (`/api/v1/customer/**`). Errors use the standard `ErrorResponse`.
 | Method and path | Request | Success |
 | --- | --- | --- |
 | `GET /eligibility` | — | `200` `{eligible, availability, categories, serviceAreas, issues}` |
-| `GET /` | `q`, `categoryId`, `scheduleType`, `provinceCode`, `quoted` (`ALL`/`QUOTED`/`NOT_QUOTED`), `sort` (`NEWEST`/`BUDGET_DESC`/`FEWEST_QUOTATIONS`), `page`, `size` (≤ 50) | `200` `PageResponse<JobSummary>` (empty while not eligible) |
+| `GET /` | `q`, `categoryId`, `scheduleType`, `provinceCode`, `quoted` (`ALL`/`QUOTED`/`NOT_QUOTED`), `sort` (`RECOMMENDED`/`NEWEST`/`BUDGET_DESC`/`FEWEST_QUOTATIONS`), `page`, `size` (≤ 50) | `200` `PageResponse<JobSummary>` (empty while not eligible) |
 | `GET /{id}` | — | `200` `JobDetail` with `canQuote`, `quoteBlockedReason`, `myQuotation`, `assignedToMe`, `customerContact` (assigned worker only) |
 | `GET /{id}/attachments/{attachmentId}` | — | photo bytes (videos only for the assigned worker) |
 | `POST /{id}/quotations` | `QuotationForm` | `201` `WorkerDetail`; `403 WORKER_UNAVAILABLE`; `404` if not matching; `409` |
@@ -165,7 +165,7 @@ Quotations of other workers return `404`.
 
 | Method and path | Request | Success |
 | --- | --- | --- |
-| `GET /` | `sort` (`PRICE`/`APPOINTMENT`/`NEWEST`) | `200` array of `CustomerView` (accepted first, then active, then closed; withdrawn hidden) with `acceptable` and `unavailableReason` |
+| `GET /` | `sort` (`RECOMMENDED`/`RATING`/`EXPERIENCE`/`DISTANCE`/`PRICE`/`APPOINTMENT`/`NEWEST`) | `200` array of `CustomerView` (accepted first, then active, then closed; withdrawn hidden) with `acceptable` and `unavailableReason` |
 | `POST /{quotationId}/accept` | `{"revision": 2}` | `200` accepted `CustomerView`; `409` codes above |
 
 Other customers' requests return `404`. The worker's public profile is
@@ -209,14 +209,13 @@ Quotations and their history are never deleted.
   immutable; on-site price changes are `booking_adjustments` that need customer approval.
 - **Commission collection / balances:** use the stored `commission_rate_bps`, `commission_amount`
   and `worker_proceeds` as the agreed estimate.
-- **Reviews / statistics:** extend `QuotationResponses.WorkerInfo` once real data exists.
+- **Reviews / statistics:** see [worker matching](worker-matching.md) for scoring and sorting.
 
 ## Known limitations
 
 - Quotations whose appointment overlaps one of the worker's bookings cannot be submitted or
   accepted (`SCHEDULE_CONFLICT`); the worker must pick another time.
-- Job search uses `LIKE` on title and description; there is no geographic distance matching, only
-  administrative ward/province matching.
+- Job search uses `LIKE` on title and description. Service area coverage remains mandatory even when distance is available.
 - A worker whose verification is revoked loses access to all worker endpoints, including their
   existing quotations (the existing `/api/v1/worker/**` rule); their active quotations stay
   visible to the customer but cannot be accepted.

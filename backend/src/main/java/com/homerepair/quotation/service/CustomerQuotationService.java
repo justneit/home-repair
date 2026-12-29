@@ -7,6 +7,9 @@ import com.homerepair.common.exception.ErrorCode;
 import com.homerepair.customer.service.CustomerAccountAccess;
 import com.homerepair.finance.payment.CustomerPaymentPolicy;
 import com.homerepair.finance.wallet.FinanceEligibility;
+import com.homerepair.matching.MatchingModel;
+import com.homerepair.matching.MatchingModel.Match;
+import com.homerepair.matching.MatchingService;
 import com.homerepair.notification.BusinessNotifications;
 import com.homerepair.quotation.dto.QuotationResponses.CustomerView;
 import com.homerepair.quotation.dto.QuotationResponses.WorkerInfo;
@@ -29,6 +32,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -57,6 +61,7 @@ public class CustomerQuotationService {
   private final FinanceEligibility finance;
   private final CustomerPaymentPolicy payments;
   private final Clock clock;
+  private final MatchingService matching;
 
   public CustomerQuotationService(
       ChatBusinessEvents chat,
@@ -70,7 +75,9 @@ public class CustomerQuotationService {
       ApplicationEventPublisher events,
       FinanceEligibility finance,
       CustomerPaymentPolicy payments,
-      Clock clock) {
+      Clock clock,
+      MatchingService matching) {
+    this.matching = matching;
     this.chat = chat;
     this.notifications = notifications;
     this.accounts = accounts;
@@ -85,16 +92,33 @@ public class CustomerQuotationService {
     this.clock = clock;
   }
 
-  @Transactional(readOnly = true)
+  @Transactional(isolation = Isolation.REPEATABLE_READ)
   public List<CustomerView> list(AuthenticatedUser principal, Long requestId, QuotationSort sort) {
     var owner = accounts.read(principal);
     ServiceRequest request =
         requests
             .findByIdAndCustomerId(requestId, owner.getId())
             .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
-    return quotations.findByRequestIdAndStatusIn(requestId, VISIBLE).stream()
+    var items = quotations.findByRequestIdAndStatusIn(requestId, VISIBLE);
+    var ranking = matching.rank(request, items, true);
+    var scores = ranking.all().stream().collect(Collectors.toMap(Match::quotationId, m -> m));
+    Long best = ranking.top().isEmpty() ? null : ranking.top().getFirst().quotationId();
+    return items.stream()
+        .map(q -> {
+          var worker = eligibility.of(q.getWorker());
+          // Ranked rows already passed the bulk checks. For excluded rows preserve the
+          // original acceptance rules and report the specific reason if blocked.
+          Issue reason =
+              !q.isActive() || scores.containsKey(q.getId()) ? null : issue(q, request, worker);
+          return CustomerView.of(
+              q,
+              WorkerInfo.of(worker),
+              q.isActive() && request.getStatus().isOpenForQuotations() && reason == null,
+              reason,
+              scores.get(q.getId()),
+              q.getId().equals(best));
+        })
         .sorted(order(sort))
-        .map(quotation -> view(quotation, request))
         .toList();
   }
 
@@ -135,7 +159,7 @@ public class CustomerQuotationService {
     finance.require(profile.getId(), finance.estimateCommission(chosen.getLaborCost()));
 
     Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
-    if (expired(chosen, now)) throw new ApiException(ErrorCode.QUOTATION_EXPIRED);
+    if (chosen.expired(now)) throw new ApiException(ErrorCode.QUOTATION_EXPIRED);
     for (Quotation competing : active) {
       if (competing != chosen) {
         competing.close(QuotationClosedReason.ANOTHER_ACCEPTED, owner, now);
@@ -150,7 +174,7 @@ public class CustomerQuotationService {
     // Creates the booking in this transaction (BOOKING_SCHEDULE_CONFLICT rolls everything back).
     events.publishEvent(new QuotationAccepted(chosen, owner, now));
     quotations.flush();
-    return view(chosen, request);
+    return view(chosen);
   }
 
   public CustomerView reject(
@@ -173,7 +197,7 @@ public class CustomerQuotationService {
     chat.quotationChanged(quote);
     notifications.quotation(quote, false, "rejected", "Khách hàng đã từ chối báo giá", now);
     quotations.flush();
-    return view(quote, request);
+    return view(quote);
   }
 
   /** 404 for quotations of other requests or withdrawn ones; 409 if it exists but is not active. */
@@ -186,18 +210,14 @@ public class CustomerQuotationService {
         .orElseGet(() -> new ApiException(ErrorCode.NOT_FOUND));
   }
 
-  static boolean expired(Quotation quote, Instant now) {
-    return com.homerepair.booking.entity.Booking.instantOf(
-                quote.getAppointmentDate(), quote.getAppointmentTime())
-            .isBefore(now.plus(30, ChronoUnit.MINUTES))
-        || !now.isBefore(quote.getUpdatedAt().plus(48, ChronoUnit.HOURS));
+  private CustomerView view(Quotation quotation) {
+    return CustomerView.of(
+        quotation, WorkerInfo.of(eligibility.of(quotation.getWorker())), false, null, null, false);
   }
 
-  private CustomerView view(Quotation quotation, ServiceRequest request) {
-    Worker worker = eligibility.of(quotation.getWorker());
+  private Issue issue(Quotation quotation, ServiceRequest request, Worker worker) {
     Issue issue =
-        quotation.isActive()
-                && (request.due(clock.instant()) || expired(quotation, clock.instant()))
+        quotation.isActive() && (request.due(clock.instant()) || quotation.expired(clock.instant()))
             ? Issue.EXPIRED
             : quotation.isActive() ? worker.issueFor(request, false) : null;
     if (issue == null
@@ -217,26 +237,42 @@ public class CustomerQuotationService {
             .isEmpty()) {
       issue = Issue.FINANCIAL_RESTRICTION;
     }
-    boolean acceptable =
-        quotation.isActive() && request.getStatus().isOpenForQuotations() && issue == null;
-    return CustomerView.of(quotation, WorkerInfo.of(worker), acceptable, issue);
+    return issue;
   }
 
-  private static Comparator<Quotation> order(QuotationSort sort) {
-    Comparator<Quotation> acceptedFirst =
-        Comparator.comparing(quotation -> quotation.getStatus() != QuotationStatus.ACCEPTED);
-    Comparator<Quotation> activeFirst = Comparator.comparing(quotation -> !quotation.isActive());
-    Comparator<Quotation> byChoice =
+  private static Comparator<CustomerView> order(QuotationSort sort) {
+    Comparator<CustomerView> acceptedFirst =
+        Comparator.comparing(quotation -> quotation.status() != QuotationStatus.ACCEPTED);
+    Comparator<CustomerView> activeFirst =
+        Comparator.comparing(quotation -> quotation.status() != QuotationStatus.SUBMITTED);
+    Comparator<CustomerView> byChoice =
         switch (sort == null ? QuotationSort.PRICE : sort) {
+          case RECOMMENDED ->
+              Comparator.comparing(CustomerView::match, Comparator.nullsLast(MatchingModel.ORDER));
+          case DISTANCE ->
+              Comparator.comparing(
+                  q -> q.match() == null ? null : q.match().distanceKm(),
+                  Comparator.nullsLast(Comparator.naturalOrder()));
+          case EXPERIENCE ->
+              Comparator.comparingInt(
+                      (CustomerView q) -> q.match() == null ? -1 : q.match().completed())
+                  .reversed();
+          case RATING ->
+              Comparator.comparing(
+                  q -> q.match() == null ? null : q.match().rating(),
+                  Comparator.nullsLast(Comparator.reverseOrder()));
           case PRICE ->
-              Comparator.comparingLong(Quotation::getEstimatedTotal)
-                  .thenComparing(Quotation::getSubmittedAt);
+              Comparator.comparingLong((CustomerView q) -> q.price().estimatedTotal())
+                  .thenComparing(CustomerView::submittedAt);
           case APPOINTMENT ->
-              Comparator.comparing(Quotation::getAppointmentDate)
-                  .thenComparing(Quotation::getAppointmentTime)
-                  .thenComparingLong(Quotation::getEstimatedTotal);
-          case NEWEST -> Comparator.comparing(Quotation::getSubmittedAt).reversed();
+              Comparator.comparing((CustomerView q) -> q.appointment().date())
+                  .thenComparing(q -> q.appointment().time())
+                  .thenComparingLong((CustomerView q) -> q.price().estimatedTotal());
+          case NEWEST -> Comparator.comparing(CustomerView::submittedAt).reversed();
         };
-    return acceptedFirst.thenComparing(activeFirst).thenComparing(byChoice);
+    return acceptedFirst
+        .thenComparing(activeFirst)
+        .thenComparing(byChoice)
+        .thenComparing(CustomerView::id);
   }
 }

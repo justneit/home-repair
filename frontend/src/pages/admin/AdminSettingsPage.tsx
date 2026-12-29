@@ -1,3 +1,4 @@
+import { MatchingSettings } from '@/features/matching/MatchingSettings';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Info } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
@@ -35,6 +36,7 @@ export function AdminSettingsPage() {
         title="Cài đặt hệ thống"
         description="Thay đổi có hiệu lực cho các thao tác mới, không áp dụng ngược cho dữ liệu đã phát sinh. Mỗi thay đổi lưu giá trị cũ, giá trị mới, lý do và người thực hiện."
       />
+      <MatchingSettings />
       <Card>
         <CardHeader>
           <CardTitle as="h2" className="text-lg">

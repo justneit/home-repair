@@ -16,6 +16,12 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface BookingRepository extends JpaRepository<Booking, Long> {
 
+  record Reservation(long workerId, Instant startsAt, Instant endsAt) {}
+
+  @Query(
+      "select b.worker.id,b.startsAt,b.endsAt from Booking b where b.worker.id in :workers and b.status in :statuses")
+  List<Reservation> reservations(Collection<Long> workers, Collection<BookingStatus> statuses);
+
   boolean existsByWorkerIdAndStatusIn(Long workerId, Collection<BookingStatus> statuses);
 
   boolean existsByWorkerIdAndPaymentStatus(

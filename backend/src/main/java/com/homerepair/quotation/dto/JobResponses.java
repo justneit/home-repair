@@ -52,8 +52,9 @@ public final class JobResponses {
       int videoCount,
       int quotationCount,
       MyQuotation myQuotation,
+      boolean relevantExperience,
       Instant createdAt) {
-    public static JobSummary of(ServiceRequest request, Quotation mine) {
+    public static JobSummary of(ServiceRequest request, Quotation mine, boolean experienced) {
       String description = request.getDescription();
       return new JobSummary(
           request.getId(),
@@ -70,6 +71,7 @@ public final class JobResponses {
           count(request, AttachmentMediaType.VIDEO),
           request.getActiveQuotationCount(),
           MyQuotation.of(mine),
+          experienced,
           request.getCreatedAt());
     }
   }

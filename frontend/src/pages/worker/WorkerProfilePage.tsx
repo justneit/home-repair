@@ -1,3 +1,4 @@
+import { MatchingOrigin } from '@/features/matching/MatchingOrigin';
 import { useQuery } from '@tanstack/react-query';
 import { ExternalLink, LockKeyhole } from 'lucide-react';
 import { useEffect } from 'react';
@@ -64,6 +65,7 @@ export function WorkerProfilePage() {
             <ProfessionalDetails profile={profile} />
             <ServiceAreasCard areas={profile.serviceAreas} />
           </div>
+          {status === 'APPROVED' && <MatchingOrigin />}
           <PortfolioCard items={profile.portfolio} />
         </>
       )}

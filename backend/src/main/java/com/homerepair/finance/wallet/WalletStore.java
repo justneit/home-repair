@@ -92,7 +92,7 @@ public class WalletStore {
         .update();
   }
 
-  static Wallet map(ResultSet rs, int row) throws SQLException {
+  public static Wallet map(ResultSet rs, int row) throws SQLException {
     return new Wallet(
         rs.getLong("id"),
         rs.getLong("worker_profile_id"),

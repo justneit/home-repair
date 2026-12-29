@@ -34,7 +34,7 @@ public class RequestExpiry {
     var link = "/customer/requests/" + id;
     long customer = request.getCustomer().getId();
     for (var quote : quotations.findByRequestAndStatusForUpdate(id, QuotationStatus.SUBMITTED)) {
-      if (!expired && !CustomerQuotationService.expired(quote, now)) continue;
+      if (!expired && !quote.expired(now)) continue;
       quote.close(
           expired ? QuotationClosedReason.REQUEST_EXPIRED : QuotationClosedReason.EXPIRED,
           null,

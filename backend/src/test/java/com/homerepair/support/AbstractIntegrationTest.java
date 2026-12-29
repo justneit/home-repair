@@ -53,6 +53,8 @@ public abstract class AbstractIntegrationTest {
         .as("integration tests must only run against a *_test database")
         .endsWith("_test");
     jdbc.update("DELETE FROM in_app_notifications");
+    jdbc.update("DELETE FROM matching_history");
+    jdbc.update("DELETE FROM matching_policies WHERE version > 1");
     // Administration tables (Phase 12), children first.
     for (String table :
         java.util.List.of(
